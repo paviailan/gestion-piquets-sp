@@ -13,9 +13,8 @@ Application web de préparation, répartition et suivi des piquets opérationnel
 1. Installer les dépendances : `npm install`
 2. Copier `.env.example` vers `.env.local`
 3. Renseigner les variables Neon et Better Auth
-4. Générer les migrations : `npm run db:generate`
-5. Appliquer les migrations : `npm run db:migrate`
-6. Lancer : `npm run dev`
+4. Appliquer le fichier `drizzle/0001_initial_schema.sql` depuis le SQL Editor de Neon (une seule fois).
+5. Lancer : `npm run dev`
 
 ## Règles métier de base
 - Jour : 13 postes (VSAV 1, VSAV 2, EPC, VLPC conducteur, FPT).
