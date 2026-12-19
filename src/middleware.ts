@@ -1,0 +1,18 @@
+import { getSessionCookie } from "better-auth/cookies";
+import { NextRequest, NextResponse } from "next/server";
+
+export function middleware(request: NextRequest) {
+  if (getSessionCookie(request)) return NextResponse.next();
+
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  }
+
+  const signInUrl = new URL("/sign-in", request.url);
+  signInUrl.searchParams.set("callbackURL", request.nextUrl.pathname);
+  return NextResponse.redirect(signInUrl);
+}
+
+export const config = {
+  matcher: ["/", "/api/agents/:path*", "/api/competencies/:path*"]
+};
