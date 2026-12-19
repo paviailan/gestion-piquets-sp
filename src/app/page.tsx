@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, CheckCircle2,
   ChevronDown, ClipboardList, FileSpreadsheet, FileUp, Flame, LayoutDashboard,
@@ -33,6 +34,7 @@ const navItems = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [shift, setShift] = useState<Shift>("jour");
   const [active, setActive] = useState("Vue d’ensemble");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -51,7 +53,7 @@ export default function Home() {
         <div className="station-label">ESPACE DE TRAVAIL</div>
         <nav>
           {navItems.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); }}>
+            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); if (label === "Personnel") router.push("/personnel"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Feuille de garde" && <span className="nav-dot"/>}
             </button>
           ))}
