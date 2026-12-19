@@ -7,9 +7,10 @@ import { authClient } from "@/lib/auth-client";
 type Grade="sapeur"|"caporal"|"caporal_chef"|"sergent"|"sergent_chef"|"adjudant"|"adjudant_chef"|"lieutenant"|"capitaine"|"commandant"|"autre";
 type Family="VSAV"|"FPT"|"EPC"|"VLPC";
 type Shift="jour"|"nuit";
-type Target={year:number;grade:Grade;family:Family;functionName:"chef"|"conducteur"|"equipier";shift:Shift;mode:"count"|"percentage";targetCount:number|null;targetPercent:number|null};
+type Target={year:number;grade:Grade;family:Family;functionName:"chef"|"conducteur"|"equipier";shift:Shift;mode:"count"|"percentage";targetCount:number|null;targetPercent:number|null;actualCount?:number;calculatedTarget?:number;presenceCount?:number};
 const gradeOptions:[Grade,string][]=[["sapeur","Sapeur"],["caporal","Caporal"],["caporal_chef","Caporal-chef"],["sergent","Sergent"],["sergent_chef","Sergent-chef"],["adjudant","Adjudant"],["adjudant_chef","Adjudant-chef"],["lieutenant","Lieutenant"],["capitaine","Capitaine"],["commandant","Commandant"],["autre","Autre"]];
 const familyOptions:Family[]=["VSAV","FPT","EPC","VLPC"];
+const progressPercent=(row:Target)=>row.calculatedTarget&&row.calculatedTarget>0?Math.min(100,Math.round((row.actualCount||0)/row.calculatedTarget*100)):(row.actualCount||0)>0?100:0;
 const functionOptions:[Target["functionName"],string][]=[["chef","Chef"],["conducteur","Conducteur"],["equipier","Équipier"]];
 
 export default function ObjectivesPage(){
@@ -64,6 +65,7 @@ export default function ObjectivesPage(){
         <label className="text-xs font-bold uppercase text-slate-500">Période<select disabled={!isAdmin} value={row.shift} onChange={e=>update(index,{shift:e.target.value as Shift})} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal normal-case"><option value="jour">Jour</option><option value="nuit">Nuit</option></select></label>
         <label className="text-xs font-bold uppercase text-slate-500">Type d’objectif<select disabled={!isAdmin} value={row.mode} onChange={e=>update(index,e.target.value==="count"?{mode:"count",targetCount:0,targetPercent:null}:{mode:"percentage",targetCount:null,targetPercent:70})} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal normal-case"><option value="percentage">Pourcentage</option><option value="count">Nombre de gardes</option></select></label>
         <label className="text-xs font-bold uppercase text-slate-500">{row.mode==="count"?"Gardes visées":"Part visée (%)"}<input disabled={!isAdmin} type="number" min="0" max={row.mode==="percentage"?100:10000} value={row.mode==="count"?(row.targetCount??0):(row.targetPercent??0)} onChange={e=>update(index,row.mode==="count"?{targetCount:Number(e.target.value),targetPercent:null}:{targetPercent:Number(e.target.value),targetCount:null})} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal normal-case"/></label>
+        <div className="sm:col-span-2 lg:col-span-6"><div className="mb-1 flex flex-wrap justify-between gap-2 text-xs text-slate-600"><span>Réalisé : <strong>{row.actualCount||0}</strong> garde(s)</span><span>Objectif calculé : <strong>{row.calculatedTarget||0}</strong> · Présences du grade : {row.presenceCount||0}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-orange-500" style={{width:progressPercent(row)+"%"}}/></div></div>
       </div>)}</div>}
     </section>
     <p className="mt-4 text-xs text-slate-400">Les modifications créent une trace d’audit : les anciennes valeurs ne sont pas effacées. Mets un objectif à 0 pour ne plus le privilégier.</p>
