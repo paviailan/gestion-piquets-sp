@@ -15,14 +15,14 @@ const gradeLabels: Record<string, string> = {
 };
 
 function normalize(value: string) {
-  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 function parseCsv(content: string): string[] {
-  const lines = content.replace(/^\\uFEFF/, "").split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+  const lines = content.replace(/^\uFEFF/, "").split(/\r?\\n/).map(line => line.trim()).filter(Boolean);
   if (!lines.length) return [];
   const first = lines[0];
-  const delimiter = [ ";", ",", "\\t" ].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const delimiter = [ ";", ",", "\t" ].sort((a, b) => first.split(b).length - first.split(a).length)[0];
   const parsed = lines.map(line => {
     const cells: string[] = [];
     let value = "", quoted = false;
