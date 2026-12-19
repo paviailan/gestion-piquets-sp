@@ -1,0 +1,162 @@
+import { NextResponse } from "next/server";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { agents, agentCompetencies, assignments, competencies, dutySheetAgents, dutySheets, postTemplates } from "@/db/schema";
+import { isAdministrator } from "@/lib/authorization";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const inputSchema = z.object({ dutySheetId: z.string().uuid() });
+const chiefGrades = new Set(["sergent", "sergent_chef", "adjudant", "adjudant_chef"]);
+
+type Candidate = {
+  id: string; grade: string; regime: "12h" | "24h"; competencyCode: string;
+  totalAssignments: number; sameRoleCount: number; lastFamily: string | null;
+  nightVsavPenalty: number; sameDayVsavPenalty: number;
+};
+type Post = { id: string; shift: "jour" | "nuit"; vehicle: string; family: string; functionName: string; competencyCode: string; requiresChiefGrade: boolean; sortOrder: number };
+
+export async function POST(request: Request) {
+  if (!(await isAdministrator())) return NextResponse.json({ error: "Droits administrateur requis." }, { status: 403 });
+  const parsed = inputSchema.safeParse(await request.json());
+  if (!parsed.success) return NextResponse.json({ error: "Identifiant de feuille invalide." }, { status: 400 });
+
+  try {
+    const [sheet] = await db.select().from(dutySheets).where(eq(dutySheets.id, parsed.data.dutySheetId)).limit(1);
+    if (!sheet) return NextResponse.json({ error: "Feuille de garde introuvable." }, { status: 404 });
+    if (sheet.status !== "draft") return NextResponse.json({ error: "Cette feuille n’est plus au brouillon." }, { status: 409 });
+
+    const present = await db.select({ id: agents.id, grade: agents.grade, regime: agents.regime })
+      .from(dutySheetAgents).innerJoin(agents, eq(agents.id, dutySheetAgents.agentId))
+      .where(and(eq(dutySheetAgents.dutySheetId, sheet.id), eq(agents.active, true)));
+    if (!present.length) return NextResponse.json({ error: "Aucun agent présent n’est enregistré sur cette feuille." }, { status: 400 });
+
+    const templates = await db.select({
+      id: postTemplates.id, shift: postTemplates.shift, vehicle: postTemplates.vehicle,
+      family: postTemplates.family, functionName: postTemplates.functionName,
+      competencyCode: postTemplates.competencyCode, sortOrder: postTemplates.sortOrder,
+      requiresChiefGrade: competencies.requiresChiefGrade
+    }).from(postTemplates)
+      .innerJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
+      .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true), eq(competencies.active, true)))
+      .orderBy(asc(postTemplates.sortOrder), asc(postTemplates.vehicle));
+    if (!templates.length) return NextResponse.json({ error: "Aucun poste actif n’est configuré pour cette garde." }, { status: 400 });
+
+    const presentIds = present.map(a => a.id);
+    const qualifications = await db.select({
+      agentId: agentCompetencies.agentId, code: competencies.code
+    }).from(agentCompetencies)
+      .innerJoin(competencies, eq(competencies.id, agentCompetencies.competencyId))
+      .where(and(inArray(agentCompetencies.agentId, presentIds), eq(competencies.active, true)));
+    const qualified = new Map<string, Set<string>>();
+    for (const q of qualifications) {
+      if (!qualified.has(q.agentId)) qualified.set(q.agentId, new Set());
+      qualified.get(q.agentId)!.add(q.code);
+    }
+
+    const historical = await db.select({
+      agentId: assignments.agentId, family: assignments.family,
+      functionName: assignments.functionName, serviceDate: dutySheets.serviceDate,
+      shift: dutySheets.shift
+    }).from(assignments).innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
+      .where(and(inArray(assignments.agentId, presentIds), ne(dutySheets.id, sheet.id)))
+      .orderBy(desc(dutySheets.serviceDate), desc(dutySheets.createdAt));
+
+    const sameDateOtherShift = historical.filter(h => h.serviceDate === sheet.serviceDate && h.shift !== sheet.shift);
+    const historyByAgent = new Map<string, typeof historical>();
+    for (const h of historical) {
+      if (!historyByAgent.has(h.agentId)) historyByAgent.set(h.agentId, []);
+      historyByAgent.get(h.agentId)!.push(h);
+    }
+
+    const existing = await db.select({ id: assignments.id, locked: assignments.locked, manual: assignments.manual })
+      .from(assignments).where(eq(assignments.dutySheetId, sheet.id));
+    if (existing.some(a => a.locked || a.manual)) {
+      return NextResponse.json({ error: "Cette feuille contient déjà des affectations verrouillées ou manuelles. Elles doivent être conservées lors d’une prochaine version du générateur." }, { status: 409 });
+    }
+
+    const posts: Post[] = templates.map(t => ({ ...t }));
+    const candidateMap = new Map<string, Candidate[]>();
+    for (const post of posts) {
+      const candidates = present.flatMap(agent => {
+        if (!qualified.get(agent.id)?.has(post.competencyCode)) return [];
+        if (post.requiresChiefGrade && !chiefGrades.has(agent.grade)) return [];
+        const history = historyByAgent.get(agent.id) || [];
+        const lastFamily = history[0]?.family || null;
+        const sameRoleCount = history.filter(h => h.family === post.family && h.functionName === post.functionName).length;
+        const sameDayVsavPenalty = agent.regime === "24h" && post.family === "VSAV" &&
+          sameDateOtherShift.some(h => h.agentId === agent.id && h.family === "VSAV") ? 100 : 0;
+        const nightVsavPenalty = sheet.shift === "nuit" && post.family === "VSAV" &&
+          !["caporal", "caporal_chef", "sergent"].includes(agent.grade) ? 2 : 0;
+        return [{
+          id: agent.id, grade: agent.grade, regime: agent.regime, competencyCode: post.competencyCode,
+          totalAssignments: history.length, sameRoleCount, lastFamily, nightVsavPenalty, sameDayVsavPenalty
+        }];
+      });
+      candidateMap.set(post.id, candidates);
+    }
+
+    const ordered = [...posts].sort((a,b) =>
+      (candidateMap.get(a.id)!.length - candidateMap.get(b.id)!.length) ||
+      (a.sortOrder - b.sortOrder) || a.vehicle.localeCompare(b.vehicle)
+    );
+    const used = new Set<string>();
+    const chosen = new Map<string, Candidate>();
+    let best = new Map<string, Candidate>();
+    let bestFilled = -1;
+    let bestScore = Number.POSITIVE_INFINITY;
+    let visited = 0;
+    const maxNodes = 50000;
+
+    function search(index: number, score: number) {
+      if (++visited > maxNodes) return;
+      if (chosen.size + (ordered.length - index) < bestFilled) return;
+      if (index >= ordered.length) {
+        if (chosen.size > bestFilled || (chosen.size === bestFilled && score < bestScore)) {
+          bestFilled = chosen.size; bestScore = score; best = new Map(chosen);
+        }
+        return;
+      }
+      const post = ordered[index];
+      const options = [...(candidateMap.get(post.id) || [])].filter(c => !used.has(c.id)).sort((a,b) => {
+        const costA = a.sameDayVsavPenalty + a.nightVsavPenalty + (a.lastFamily === post.family ? 18 : 0) + a.sameRoleCount * 8 + a.totalAssignments * 0.15;
+        const costB = b.sameDayVsavPenalty + b.nightVsavPenalty + (b.lastFamily === post.family ? 18 : 0) + b.sameRoleCount * 8 + b.totalAssignments * 0.15;
+        return costA - costB || a.id.localeCompare(b.id);
+      });
+      for (const candidate of options) {
+        const cost = candidate.sameDayVsavPenalty + candidate.nightVsavPenalty +
+          (candidate.lastFamily === post.family ? 18 : 0) + candidate.sameRoleCount * 8 +
+          candidate.totalAssignments * 0.15;
+        used.add(candidate.id); chosen.set(post.id, candidate);
+        search(index + 1, score + cost);
+        chosen.delete(post.id); used.delete(candidate.id);
+        if (visited > maxNodes) break;
+      }
+      search(index + 1, score + 1000);
+    }
+    search(0, 0);
+
+    const result = posts.map(post => {
+      const candidate = best.get(post.id);
+      return candidate ? {
+        agentId: candidate.id, family: post.family, vehicle: post.vehicle,
+        functionName: post.functionName, competencyCode: post.competencyCode,
+        locked: false, manual: false
+      } : null;
+    });
+    const assignmentsToSave = result.filter((item): item is NonNullable<typeof item> => item !== null);
+    await db.delete(assignments).where(eq(assignments.dutySheetId, sheet.id));
+    if (assignmentsToSave.length) await db.insert(assignments).values(assignmentsToSave.map(item => ({ ...item, dutySheetId: sheet.id })));
+
+    const missing = posts.filter(post => !best.has(post.id)).map(post => ({ vehicle: post.vehicle, functionName: post.functionName, family: post.family, competencyCode: post.competencyCode, eligibleCount: candidateMap.get(post.id)!.length }));
+    return NextResponse.json({
+      data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length, totalPosts: posts.length, missing, searchNodes: visited },
+      warning: missing.length ? "Certains postes n’ont pas pu être pourvus avec les agents présents et leurs compétences validées." : null
+    });
+  } catch (error) {
+    console.error("Generate assignments error:", error);
+    return NextResponse.json({ error: "La génération a échoué. Vérifiez la configuration des postes et des compétences." }, { status: 500 });
+  }
+}
