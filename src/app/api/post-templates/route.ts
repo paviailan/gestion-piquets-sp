@@ -45,10 +45,21 @@ export async function PUT(request: Request) {
   }
   const codes = [...new Set(templates.map(item => item.competencyCode))];
   try {
-    const valid = await db.select({ code: competencies.code }).from(competencies)
+    const valid = await db.select({
+      code: competencies.code,
+      family: competencies.family,
+      functionName: competencies.functionName
+    }).from(competencies)
       .where(and(inArray(competencies.code, codes), eq(competencies.active, true)));
     if (valid.length !== codes.length) {
       return NextResponse.json({ error: "Une compétence associée à un poste est inconnue ou inactive." }, { status: 400 });
+    }
+    const byCode = new Map(valid.map(item => [item.code, item]));
+    if (templates.some(item => {
+      const competency = byCode.get(item.competencyCode);
+      return !competency || competency.family !== item.family || competency.functionName !== item.functionName;
+    })) {
+      return NextResponse.json({ error: "La compétence requise doit correspondre à la famille et à la fonction du poste." }, { status: 400 });
     }
     await db.delete(postTemplates);
     await db.insert(postTemplates).values(templates.map(item => ({ ...item, active: true })));
