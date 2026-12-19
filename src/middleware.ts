@@ -14,5 +14,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/personnel/:path*", "/settings/:path*", "/sheet/:path*", "/api/agents/:path*", "/api/competencies/:path*", "/api/post-templates/:path*", "/api/duty-sheets/:path*"]
+  matcher: ["/", "/personnel/:path*", "/settings/:path*", "/sheet/:path*", "/history/:path*", "/api/agents/:path*", "/api/competencies/:path*", "/api/post-templates/:path*", "/api/duty-sheets/:path*"]
 };
