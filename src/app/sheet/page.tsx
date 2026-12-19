@@ -37,7 +37,7 @@ function parseCsv(content: string): string[] {
     return cells;
   });
   const header = parsed[0].map(normalize);
-  const nameIndex = header.findIndex(value => ["agent", "nom", "nomprenom", "prenomnom", "identite", "fullname"].includes(value));
+  const nameIndex = header.findIndex(value => ["agent", "nomprenom", "prenomnom", "identite", "fullname"].includes(value));
   const lastNameIndex = header.findIndex(value => ["nom", "lastname"].includes(value));
   const firstNameIndex = header.findIndex(value => ["prenom", "firstname"].includes(value));
   const matriculeIndex = header.findIndex(value => ["matricule", "numero", "id"].includes(value));
