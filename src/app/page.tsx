@@ -53,7 +53,7 @@ export default function Home() {
         <div className="station-label">ESPACE DE TRAVAIL</div>
         <nav>
           {navItems.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); if (label === "Personnel") router.push("/personnel"); if (label === "Paramètres") router.push("/settings"); }}>
+            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); if (label === "Personnel") router.push("/personnel"); if (label === "Paramètres") router.push("/settings"); if (label === "Feuille de garde") router.push("/sheet"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Feuille de garde" && <span className="nav-dot"/>}
             </button>
           ))}
@@ -79,7 +79,7 @@ export default function Home() {
           </div>
 
           <div className="hero-card">
-            <div className="hero-copy"><div className="hero-kicker"><WandSparkles size={15}/> RÉPARTITION INTELLIGENTE</div><h2>La bonne personne,<br/><em>au bon piquet.</em></h2><p>Une répartition pensée pour les compétences, l’équité et la rotation de vos équipes.</p><button className="hero-button" onClick={() => setActive("Feuille de garde")}>Préparer une feuille de garde <ArrowRight size={17}/></button></div>
+            <div className="hero-copy"><div className="hero-kicker"><WandSparkles size={15}/> RÉPARTITION INTELLIGENTE</div><h2>La bonne personne,<br/><em>au bon piquet.</em></h2><p>Une répartition pensée pour les compétences, l’équité et la rotation de vos équipes.</p><button className="hero-button" onClick={() => router.push("/sheet")}>Préparer une feuille de garde <ArrowRight size={17}/></button></div>
             <div className="hero-graphic" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="hero-emblem"><Flame size={54}/></div><div className="float-card float-top"><CheckCircle2 size={16}/> Compétences vérifiées</div><div className="float-card float-bottom"><Activity size={16}/> Rotation équilibrée</div><div className="graphic-dot dot-one"/><div className="graphic-dot dot-two"/></div>
           </div>
 
@@ -92,7 +92,7 @@ export default function Home() {
 
           <div className="work-grid">
             <section className="panel sheet-panel">
-              <div className="panel-heading"><div><div className="panel-icon"><FileSpreadsheet size={18}/></div><div><h3>Feuille de garde</h3><p>Importez les présents puis préparez les piquets.</p></div></div><button className="text-action" onClick={() => setActive("Feuille de garde")}>Ouvrir <ArrowRight size={15}/></button></div>
+              <div className="panel-heading"><div><div className="panel-icon"><FileSpreadsheet size={18}/></div><div><h3>Feuille de garde</h3><p>Importez les présents puis préparez les piquets.</p></div></div><button className="text-action" onClick={() => router.push("/sheet")}>Ouvrir <ArrowRight size={15}/></button></div>
               <div className="shift-tabs"><button className={shift === "jour" ? "selected" : ""} onClick={() => setShift("jour")}>☀ Jour <span>13 piquets</span></button><button className={shift === "nuit" ? "selected" : ""} onClick={() => setShift("nuit")}>☾ Nuit <span>9 piquets</span></button></div>
               <label className="upload-zone"><input type="file" accept=".xlsx,.xls,.csv,.pdf" onChange={e => setFileName(e.target.files?.[0]?.name || "")}/><span className="upload-icon"><FileUp size={21}/></span><strong>Récupérer la feuille de garde du jour</strong><small>{fileName || "Déposez un fichier ou cliquez pour parcourir votre ordinateur"}</small><span className="upload-formats">XLSX · CSV · PDF</span></label>
               <div className="panel-footer"><span><ShieldCheck size={15}/> Vérification avant génération</span><button className="primary-button" disabled={!fileName} onClick={() => alert("Étape suivante : lecture et vérification du fichier importé.")}>Importer la feuille <ArrowRight size={16}/></button></div>
