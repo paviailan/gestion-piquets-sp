@@ -33,7 +33,7 @@ export default function PersonnelPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  const isAdmin = (session?.user as (typeof session.user & { role?: string }) | undefined)?.role === "admin";
+  const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
 
   const loadAgents = useCallback(async () => {
     setLoading(true);
