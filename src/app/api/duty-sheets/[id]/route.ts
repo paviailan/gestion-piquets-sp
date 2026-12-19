@@ -1,0 +1,52 @@
+import { NextResponse } from "next/server";
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { agents, dutySheetAgents, dutySheets } from "@/db/schema";
+import { getCurrentSession, isAdministrator } from "@/lib/authorization";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Context = { params: Promise<{ id: string }> };
+const updateSchema = z.object({ agentIds: z.array(z.string().uuid()).max(300) });
+
+export async function GET(_request: Request, context: Context) {
+  const session = await getCurrentSession();
+  if (!session) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  const { id } = await context.params;
+  const [sheet] = await db.select().from(dutySheets).where(eq(dutySheets.id, id)).limit(1);
+  if (!sheet) return NextResponse.json({ error: "Feuille de garde introuvable." }, { status: 404 });
+
+  const present = await db.select({
+    id: agents.id, matricule: agents.matricule, firstName: agents.firstName,
+    lastName: agents.lastName, grade: agents.grade, regime: agents.regime
+  }).from(dutySheetAgents)
+    .innerJoin(agents, eq(agents.id, dutySheetAgents.agentId))
+    .where(eq(dutySheetAgents.dutySheetId, id))
+    .orderBy(agents.lastName, agents.firstName);
+  return NextResponse.json({ data: { ...sheet, agents: present } });
+}
+
+export async function PUT(request: Request, context: Context) {
+  if (!(await isAdministrator())) return NextResponse.json({ error: "Droits administrateur requis." }, { status: 403 });
+  const { id } = await context.params;
+  const parsed = updateSchema.safeParse(await request.json());
+  if (!parsed.success) return NextResponse.json({ error: "Liste des présents invalide." }, { status: 400 });
+  const agentIds = [...new Set(parsed.data.agentIds)];
+  if (agentIds.length !== parsed.data.agentIds.length) return NextResponse.json({ error: "Un agent ne peut apparaître qu’une seule fois." }, { status: 400 });
+
+  const [sheet] = await db.select().from(dutySheets).where(eq(dutySheets.id, id)).limit(1);
+  if (!sheet) return NextResponse.json({ error: "Feuille de garde introuvable." }, { status: 404 });
+  if (sheet.status !== "draft") return NextResponse.json({ error: "Cette feuille n’est plus modifiable." }, { status: 409 });
+
+  if (agentIds.length) {
+    const active = await db.select({ id: agents.id }).from(agents)
+      .where(and(eq(agents.active, true), inArray(agents.id, agentIds)));
+    if (active.length !== agentIds.length) return NextResponse.json({ error: "Un agent est inconnu ou archivé. Actualisez le personnel." }, { status: 400 });
+  }
+
+  await db.delete(dutySheetAgents).where(eq(dutySheetAgents.dutySheetId, id));
+  if (agentIds.length) await db.insert(dutySheetAgents).values(agentIds.map(agentId => ({ dutySheetId: id, agentId })));
+  return NextResponse.json({ data: { id, presentCount: agentIds.length } });
+}
