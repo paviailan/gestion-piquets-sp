@@ -7,7 +7,7 @@ import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, FileText, Loader2, Penci
 
 type Sheet = { id: string; serviceDate: string; shift: "jour" | "nuit"; status: string; sourceFileName: string | null; createdAt: string; presentCount: number };
 type Agent = { id: string; matricule: string | null; firstName: string; lastName: string; grade: string; regime: "12h" | "24h"; active: boolean };
-type Detail = Sheet & { agents: Agent[] };
+type Assignment = { id: string; agentId: string; family: string; vehicle: string; functionName: string; competencyCode: string; firstName: string; lastName: string; grade: string; locked: boolean; manual: boolean };\ntype Detail = Sheet & { agents: Agent[]; assignments: Assignment[] };
 const grades: Record<string,string> = { sapeur:"Sapeur",caporal:"Caporal",caporal_chef:"Caporal-chef",sergent:"Sergent",sergent_chef:"Sergent-chef",adjudant:"Adjudant",adjudant_chef:"Adjudant-chef",lieutenant:"Lieutenant",capitaine:"Capitaine",commandant:"Commandant",autre:"Autre" };
 const dateLabel = (value:string) => new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
 
@@ -21,7 +21,7 @@ export default function HistoryPage() {
   const [filter,setFilter] = useState<"toutes"|"jour"|"nuit">("toutes");
   const [search,setSearch] = useState("");
   const [loading,setLoading] = useState(true);
-  const [saving,setSaving] = useState(false);
+  const [saving,setSaving] = useState(false);\n  const [generating,setGenerating] = useState(false);
   const [error,setError] = useState("");
   const [message,setMessage] = useState("");
 
@@ -48,6 +48,19 @@ export default function HistoryPage() {
       setSelected(result.data); setChosen(result.data.agents.map((a:Agent)=>a.id));
     } catch(e) { setError(e instanceof Error?e.message:"Ouverture impossible."); }
   }
+  async function generate() {
+    if(!selected) return;
+    setGenerating(true); setError(""); setMessage("");
+    try {
+      const response=await fetch("/api/duty-sheets/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dutySheetId:selected.id})});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"Génération impossible.");
+      await openSheet(selected.id);
+      setMessage(result.warning ? result.warning+" "+result.data.assignedCount+" poste(s) pourvu(s) sur "+result.data.totalPosts+"." : "Répartition générée : "+result.data.assignedCount+" poste(s) pourvu(s) sur "+result.data.totalPosts+".");
+    } catch(e) { setError(e instanceof Error?e.message:"Génération impossible."); }
+    finally { setGenerating(false); }
+  }
+
   async function save() {
     if(!selected) return;
     setSaving(true); setError(""); setMessage("");
@@ -74,6 +87,8 @@ export default function HistoryPage() {
     </section>
     {selected&&<section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold tracking-wider text-orange-700">FEUILLE SÉLECTIONNÉE</div><h2 className="mt-1 text-xl font-black">{dateLabel(selected.serviceDate)} · {selected.shift==="jour"?"Jour":"Nuit"}</h2><p className="mt-1 text-sm text-slate-500">{chosen.length} agent(s) sélectionné(s) · {selected.sourceFileName||"Import manuel"}</p></div><button onClick={()=>setSelected(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">Fermer</button></div>
       {!isAdmin&&<p className="mb-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">Consultation seule : seuls les administrateurs peuvent modifier les présences.</p>}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><p className="font-bold">Répartition des piquets</p><p className="text-xs text-slate-500">{selected.assignments?.length||0} affectation(s) enregistrée(s)</p></div>{isAdmin&&selected.status==="draft"&&<button onClick={generate} disabled={generating||chosen.length===0} className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{generating?"Génération…":"Générer les piquets"}</button>}</div>
+      {(selected.assignments?.length||0)>0&&<div className="mb-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{selected.assignments.map(item=><div key={item.id} className="rounded-xl border border-slate-200 p-3"><div className="text-xs font-bold uppercase tracking-wide text-orange-700">{item.vehicle} · {item.functionName}</div><div className="mt-1 font-semibold">{item.firstName} {item.lastName}</div><div className="text-xs text-slate-500">{grades[item.grade]||item.grade} · {item.competencyCode}</div></div>)}</div>}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{agents.filter(a=>a.active).map(agent=><label key={agent.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${chosen.includes(agent.id)?"border-orange-300 bg-orange-50":"border-slate-200"}`}><input type="checkbox" checked={chosen.includes(agent.id)} disabled={!isAdmin||selected.status!=="draft"} onChange={e=>setChosen(current=>e.target.checked?[...current,agent.id]:current.filter(id=>id!==agent.id))} className="h-4 w-4 accent-orange-600"/><span className="min-w-0"><span className="block truncate text-sm font-semibold">{agent.firstName} {agent.lastName}</span><span className="block text-xs text-slate-500">{grades[agent.grade]||agent.grade}{agent.matricule?" · "+agent.matricule:""} · {agent.regime}</span></span></label>)}</div>
       {isAdmin&&selected.status==="draft"&&<div className="mt-5 flex justify-end"><button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?<Loader2 className="animate-spin" size={16}/>:<CheckCircle2 size={16}/>} Enregistrer les modifications</button></div>}
     </section>}
