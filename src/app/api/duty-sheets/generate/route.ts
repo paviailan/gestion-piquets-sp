@@ -79,16 +79,29 @@ export async function POST(request: Request) {
       }
     }
 
-    const existing = await db.select({ id: assignments.id, locked: assignments.locked, manual: assignments.manual })
-      .from(assignments).where(eq(assignments.dutySheetId, sheet.id));
-    if (existing.some(a => a.locked || a.manual)) {
-      return NextResponse.json({ error: "Cette feuille contient déjà des affectations verrouillées ou manuelles. Elles doivent être conservées lors d’une prochaine version du générateur." }, { status: 409 });
+    const existing = await db.select({
+      id: assignments.id, agentId: assignments.agentId, family: assignments.family,
+      vehicle: assignments.vehicle, functionName: assignments.functionName,
+      competencyCode: assignments.competencyCode, locked: assignments.locked, manual: assignments.manual
+    }).from(assignments).where(eq(assignments.dutySheetId, sheet.id));
+    const protectedAssignments = existing.filter(a => a.locked || a.manual);
+    const protectedAgents = new Set<string>();
+    const protectedPostKeys = new Set<string>();
+    for (const item of protectedAssignments) {
+      const key = [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
+      if (protectedAgents.has(item.agentId) || protectedPostKeys.has(key)) {
+        return NextResponse.json({ error: "Les affectations verrouillées contiennent un doublon. Déverrouillez ou corrigez les postes concernés." }, { status: 409 });
+      }
+      protectedAgents.add(item.agentId);
+      protectedPostKeys.add(key);
     }
 
     const posts: Post[] = templates.map(t => ({ ...t }));
+    const postsToGenerate = posts.filter(post => !protectedPostKeys.has([post.vehicle, post.functionName, post.family, post.competencyCode].join("|")));
     const candidateMap = new Map<string, Candidate[]>();
-    for (const post of posts) {
+    for (const post of postsToGenerate) {
       const candidates = present.flatMap(agent => {
+        if (protectedAgents.has(agent.id)) return [];
         if (!qualified.get(agent.id)?.has(post.competencyCode)) return [];
         if (post.requiresChiefGrade && !chiefGrades.has(agent.grade)) return [];
         const history = historyByAgent.get(agent.id) || [];
@@ -106,7 +119,7 @@ export async function POST(request: Request) {
       candidateMap.set(post.id, candidates);
     }
 
-    const ordered = [...posts].sort((a,b) =>
+    const ordered = [...postsToGenerate].sort((a,b) =>
       (candidateMap.get(a.id)!.length - candidateMap.get(b.id)!.length) ||
       (a.sortOrder - b.sortOrder) || a.vehicle.localeCompare(b.vehicle)
     );
@@ -146,19 +159,20 @@ export async function POST(request: Request) {
     }
     search(0, 0);
 
-    const result = posts.map(post => {
+    const assignmentsToSave = postsToGenerate.flatMap(post => {
       const candidate = best.get(post.id);
-      return candidate ? {
+      return candidate ? [{
         agentId: candidate.id, family: post.family, vehicle: post.vehicle,
         functionName: post.functionName, competencyCode: post.competencyCode,
-        locked: false, manual: false
-      } : null;
+        locked: false, manual: false, dutySheetId: sheet.id
+      }] : [];
     });
-    const assignmentsToSave = result.filter((item): item is NonNullable<typeof item> => item !== null);
-    await db.delete(assignments).where(eq(assignments.dutySheetId, sheet.id));
-    if (assignmentsToSave.length) await db.insert(assignments).values(assignmentsToSave.map(item => ({ ...item, dutySheetId: sheet.id })));
+    const protectedIds = protectedAssignments.map(item => item.id);
+    const generatedIds = existing.filter(item => !item.locked && !item.manual).map(item => item.id);
+    if (generatedIds.length) await db.delete(assignments).where(inArray(assignments.id, generatedIds));
+    if (assignmentsToSave.length) await db.insert(assignments).values(assignmentsToSave);
 
-    const missing = posts.filter(post => !best.has(post.id)).map(post => ({ vehicle: post.vehicle, functionName: post.functionName, family: post.family, competencyCode: post.competencyCode, eligibleCount: candidateMap.get(post.id)!.length }));
+    const missing = postsToGenerate.filter(post => !best.has(post.id)).map(post => ({ vehicle: post.vehicle, functionName: post.functionName, family: post.family, competencyCode: post.competencyCode, eligibleCount: candidateMap.get(post.id)!.length }));
     return NextResponse.json({
       data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length, totalPosts: posts.length, missing, searchNodes: visited },
       warning: missing.length ? "Certains postes n’ont pas pu être pourvus avec les agents présents et leurs compétences validées." : null
