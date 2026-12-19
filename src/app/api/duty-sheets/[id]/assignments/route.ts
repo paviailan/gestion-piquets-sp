@@ -58,7 +58,10 @@ export async function PATCH(request: Request, context: Context) {
     updates.agentId = agent.id;
     updates.manual = true;
   }
-  if (parsed.data.locked !== undefined) {\n    updates.locked = parsed.data.locked;\n    if (!parsed.data.locked) updates.manual = false;\n  }
+  if (parsed.data.locked !== undefined) {
+    updates.locked = parsed.data.locked;
+    if (!parsed.data.locked) updates.manual = false;
+  }
 
   await db.update(assignments).set(updates).where(eq(assignments.id, current.id));
   return NextResponse.json({ data: { id: current.id, ...updates } });
