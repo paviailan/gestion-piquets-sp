@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const inputSchema = z.object({
-  serviceDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   shift: z.enum(["jour", "nuit"]),
   sourceFileName: z.string().trim().min(1).max(255),
   agentIds: z.array(z.string().uuid()).min(1).max(300)
