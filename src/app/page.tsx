@@ -38,7 +38,6 @@ export default function Home() {
   const [shift, setShift] = useState<Shift>("jour");
   const [active, setActive] = useState("Vue d’ensemble");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [fileName, setFileName] = useState("");
   const positions = useMemo(() => shift === "jour" ? dayPosts : nightPosts, [shift]);
   const total = shift === "jour" ? 13 : 9;
 
@@ -94,8 +93,8 @@ export default function Home() {
             <section className="panel sheet-panel">
               <div className="panel-heading"><div><div className="panel-icon"><FileSpreadsheet size={18}/></div><div><h3>Feuille de garde</h3><p>Importez les présents puis préparez les piquets.</p></div></div><button className="text-action" onClick={() => router.push("/sheet")}>Ouvrir <ArrowRight size={15}/></button></div>
               <div className="shift-tabs"><button className={shift === "jour" ? "selected" : ""} onClick={() => setShift("jour")}>☀ Jour <span>13 piquets</span></button><button className={shift === "nuit" ? "selected" : ""} onClick={() => setShift("nuit")}>☾ Nuit <span>9 piquets</span></button></div>
-              <label className="upload-zone"><input type="file" accept=".xlsx,.xls,.csv,.pdf" onChange={e => setFileName(e.target.files?.[0]?.name || "")}/><span className="upload-icon"><FileUp size={21}/></span><strong>Récupérer la feuille de garde du jour</strong><small>{fileName || "Déposez un fichier ou cliquez pour parcourir votre ordinateur"}</small><span className="upload-formats">XLSX · CSV · PDF</span></label>
-              <div className="panel-footer"><span><ShieldCheck size={15}/> Vérification avant génération</span><button className="primary-button" disabled={!fileName} onClick={() => alert("Étape suivante : lecture et vérification du fichier importé.")}>Importer la feuille <ArrowRight size={16}/></button></div>
+              <button type="button" className="upload-zone w-full" onClick={() => router.push("/sheet")}><span className="upload-icon"><FileUp size={21}/></span><strong>Importer la liste des agents présents</strong><small>Ouvrir le module de vérification et d’import</small><span className="upload-formats">CSV · EXPORT EXCEL</span></button>
+              <div className="panel-footer"><span><ShieldCheck size={15}/> Vérification avant génération</span><button className="primary-button" onClick={() => router.push("/sheet")}>Importer la feuille <ArrowRight size={16}/></button></div>
             </section>
 
             <section className="panel positions-panel"><div className="panel-heading simple"><div><h3>Structure des piquets</h3><p>Configuration actuelle · {shift === "jour" ? "Jour" : "Nuit"}</p></div><span className="count-badge">{total} postes</span></div><div className="position-list">{positions.map(([vehicle, chef, driver, crew]) => <div className="vehicle-row" key={vehicle}><div className="vehicle-name"><span className="vehicle-symbol">{vehicle.startsWith("VSAV") ? "✚" : vehicle === "EPC" ? "▰" : vehicle === "FPT" ? "▥" : "◇"}</span><strong>{vehicle}</strong></div><div className="role-chips">{[chef, driver, crew].filter(x => x !== "—").map((role, i) => <span key={i}>{role}</span>)}</div></div>)}</div><div className="position-note"><CheckCircle2 size={15}/> Les postes seront ajustables par l’administrateur.</div></section>
