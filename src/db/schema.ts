@@ -86,3 +86,17 @@ export const targetAudit = pgTable("target_audit", {
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
   changedBy: varchar("changed_by", { length: 120 })
 });
+
+
+export const postTemplates = pgTable("post_templates", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  shift: shiftEnum("shift").notNull(),
+  vehicle: varchar("vehicle", { length: 40 }).notNull(),
+  family: familyEnum("family").notNull(),
+  functionName: varchar("function_name", { length: 40 }).notNull(),
+  competencyCode: varchar("competency_code", { length: 60 }).notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+}, table => [uniqueIndex("post_template_unique").on(table.shift, table.vehicle, table.functionName)]);
