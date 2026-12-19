@@ -44,8 +44,8 @@ export default function ObjectivesPage(){
       const response=await fetch("/api/annual-targets",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({targets})});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Enregistrement impossible.");
-      setMessage(result.data.saved+" objectif(s) enregistré(s). Les modifications sont historisées.");
       await load(year);
+      setMessage(result.data.saved+" objectif(s) enregistré(s). Les modifications sont historisées.");
     }catch(e){setError(e instanceof Error?e.message:"Erreur d'enregistrement.");}
     finally{setSaving(false);}
   }
