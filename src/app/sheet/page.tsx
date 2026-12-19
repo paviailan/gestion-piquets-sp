@@ -3,7 +3,7 @@
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileUp, Loader2, RotateCcw, ShieldCheck, Users, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Users, XCircle } from "lucide-react";
 
 type Agent = { id: string; matricule: string | null; firstName: string; lastName: string; grade: string; regime: "12h" | "24h"; active: boolean };
 type Row = { source: string; line: number; agentId: string };
@@ -38,12 +38,15 @@ function parseCsv(content: string): string[] {
   });
   const header = parsed[0].map(normalize);
   const nameIndex = header.findIndex(value => ["agent", "nom", "nomprenom", "prenomnom", "identite", "fullname"].includes(value));
+  const lastNameIndex = header.findIndex(value => ["nom", "lastname"].includes(value));
+  const firstNameIndex = header.findIndex(value => ["prenom", "firstname"].includes(value));
   const matriculeIndex = header.findIndex(value => ["matricule", "numero", "id"].includes(value));
-  const hasHeader = nameIndex >= 0 || matriculeIndex >= 0;
+  const hasHeader = nameIndex >= 0 || matriculeIndex >= 0 || lastNameIndex >= 0 || firstNameIndex >= 0;
   const start = hasHeader ? 1 : 0;
   return parsed.slice(start).map(cells => {
     if (hasHeader && matriculeIndex >= 0 && cells[matriculeIndex]) return cells[matriculeIndex];
     if (hasHeader && nameIndex >= 0) return cells[nameIndex] || "";
+    if (hasHeader && (lastNameIndex >= 0 || firstNameIndex >= 0)) return [cells[firstNameIndex] || "", cells[lastNameIndex] || ""].filter(Boolean).join(" ");
     return cells.filter(Boolean).join(" ").trim();
   }).filter(Boolean);
 }
@@ -54,7 +57,7 @@ export default function DutySheetImportPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
-  const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const [date, setDate] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; });
   const [shift, setShift] = useState<"jour" | "nuit">("jour");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
