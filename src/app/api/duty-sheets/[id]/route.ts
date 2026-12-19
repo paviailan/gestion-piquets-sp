@@ -54,6 +54,13 @@ export async function PUT(request: Request, context: Context) {
     if (active.length !== agentIds.length) return NextResponse.json({ error: "Un agent est inconnu ou archivé. Actualisez le personnel." }, { status: 400 });
   }
 
+  const currentAssignments = await db.select({ agentId: assignments.agentId }).from(assignments)
+    .where(eq(assignments.dutySheetId, id));
+  const removedAssignedAgent = currentAssignments.some(item => !agentIds.includes(item.agentId));
+  if (removedAssignedAgent) {
+    return NextResponse.json({ error: "Un agent que vous retirez est encore affecté à un piquet. Modifiez ou supprimez d’abord son affectation." }, { status: 409 });
+  }
+
   await db.delete(dutySheetAgents).where(eq(dutySheetAgents.dutySheetId, id));
   if (agentIds.length) await db.insert(dutySheetAgents).values(agentIds.map(agentId => ({ dutySheetId: id, agentId })));
   return NextResponse.json({ data: { id, presentCount: agentIds.length } });
