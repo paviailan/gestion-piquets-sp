@@ -53,7 +53,7 @@ export default function Home() {
         <div className="station-label">ESPACE DE TRAVAIL</div>
         <nav>
           {navItems.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); if (label === "Personnel") router.push("/personnel"); }}>
+            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); if (label === "Personnel") router.push("/personnel"); if (label === "Paramètres") router.push("/settings"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Feuille de garde" && <span className="nav-dot"/>}
             </button>
           ))}
