@@ -167,14 +167,13 @@ export async function POST(request: Request) {
         locked: false, manual: false, dutySheetId: sheet.id
       }] : [];
     });
-    const protectedIds = protectedAssignments.map(item => item.id);
     const generatedIds = existing.filter(item => !item.locked && !item.manual).map(item => item.id);
     if (generatedIds.length) await db.delete(assignments).where(inArray(assignments.id, generatedIds));
     if (assignmentsToSave.length) await db.insert(assignments).values(assignmentsToSave);
 
     const missing = postsToGenerate.filter(post => !best.has(post.id)).map(post => ({ vehicle: post.vehicle, functionName: post.functionName, family: post.family, competencyCode: post.competencyCode, eligibleCount: candidateMap.get(post.id)!.length }));
     return NextResponse.json({
-      data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length, totalPosts: posts.length, missing, searchNodes: visited },
+      data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length + protectedAssignments.length, totalPosts: posts.length, missing, searchNodes: visited },
       warning: missing.length ? "Certains postes n’ont pas pu être pourvus avec les agents présents et leurs compétences validées." : null
     });
   } catch (error) {
