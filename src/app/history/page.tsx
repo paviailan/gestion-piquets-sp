@@ -23,7 +23,8 @@ export default function HistoryPage() {
   const [search,setSearch] = useState("");
   const [loading,setLoading] = useState(true);
   const [saving,setSaving] = useState(false);
-  const [generating,setGenerating] = useState(false);\n  const [updatingAssignment,setUpdatingAssignment] = useState<string|null>(null);
+  const [generating,setGenerating] = useState(false);
+  const [updatingAssignment,setUpdatingAssignment] = useState<string|null>(null);
   const [error,setError] = useState("");
   const [message,setMessage] = useState("");
 
