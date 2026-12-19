@@ -13,7 +13,7 @@ const chiefGrades = new Set(["sergent", "sergent_chef", "adjudant", "adjudant_ch
 
 type Candidate = {
   id: string; grade: string; regime: "12h" | "24h"; competencyCode: string;
-  totalAssignments: number; sameRoleCount: number; lastFamily: string | null;
+  totalAssignments: number; sameRoleCount: number; lastFamilies: Set<string>;
   nightVsavPenalty: number; sameDayVsavPenalty: number;
 };
 type Post = { id: string; shift: "jour" | "nuit"; vehicle: string; family: string; functionName: string; competencyCode: string; requiresChiefGrade: boolean; sortOrder: number };
@@ -66,9 +66,17 @@ export async function POST(request: Request) {
 
     const sameDateOtherShift = historical.filter(h => h.serviceDate === sheet.serviceDate && h.shift !== sheet.shift);
     const historyByAgent = new Map<string, typeof historical>();
+    const lastFamiliesByAgent = new Map<string, Set<string>>();
     for (const h of historical) {
       if (!historyByAgent.has(h.agentId)) historyByAgent.set(h.agentId, []);
       historyByAgent.get(h.agentId)!.push(h);
+    }
+    for (const [agentId, rows] of historyByAgent) {
+      const mostRecent = rows[0];
+      if (mostRecent) {
+        const lastSheetRows = rows.filter(row => row.serviceDate === mostRecent.serviceDate && row.shift === mostRecent.shift);
+        lastFamiliesByAgent.set(agentId, new Set(lastSheetRows.map(row => row.family)));
+      }
     }
 
     const existing = await db.select({ id: assignments.id, locked: assignments.locked, manual: assignments.manual })
@@ -84,7 +92,7 @@ export async function POST(request: Request) {
         if (!qualified.get(agent.id)?.has(post.competencyCode)) return [];
         if (post.requiresChiefGrade && !chiefGrades.has(agent.grade)) return [];
         const history = historyByAgent.get(agent.id) || [];
-        const lastFamily = history[0]?.family || null;
+        const lastFamilies = lastFamiliesByAgent.get(agent.id) || new Set<string>();
         const sameRoleCount = history.filter(h => h.family === post.family && h.functionName === post.functionName).length;
         const sameDayVsavPenalty = agent.regime === "24h" && post.family === "VSAV" &&
           sameDateOtherShift.some(h => h.agentId === agent.id && h.family === "VSAV") ? 100 : 0;
@@ -92,7 +100,7 @@ export async function POST(request: Request) {
           !["caporal", "caporal_chef", "sergent"].includes(agent.grade) ? 2 : 0;
         return [{
           id: agent.id, grade: agent.grade, regime: agent.regime, competencyCode: post.competencyCode,
-          totalAssignments: history.length, sameRoleCount, lastFamily, nightVsavPenalty, sameDayVsavPenalty
+          totalAssignments: history.length, sameRoleCount, lastFamilies, nightVsavPenalty, sameDayVsavPenalty
         }];
       });
       candidateMap.set(post.id, candidates);
@@ -121,13 +129,13 @@ export async function POST(request: Request) {
       }
       const post = ordered[index];
       const options = [...(candidateMap.get(post.id) || [])].filter(c => !used.has(c.id)).sort((a,b) => {
-        const costA = a.sameDayVsavPenalty + a.nightVsavPenalty + (a.lastFamily === post.family ? 18 : 0) + a.sameRoleCount * 8 + a.totalAssignments * 0.15;
-        const costB = b.sameDayVsavPenalty + b.nightVsavPenalty + (b.lastFamily === post.family ? 18 : 0) + b.sameRoleCount * 8 + b.totalAssignments * 0.15;
+        const costA = a.sameDayVsavPenalty + a.nightVsavPenalty + (a.lastFamilies.has(post.family) ? 18 : 0) + a.sameRoleCount * 8 + a.totalAssignments * 0.15;
+        const costB = b.sameDayVsavPenalty + b.nightVsavPenalty + (b.lastFamilies.has(post.family) ? 18 : 0) + b.sameRoleCount * 8 + b.totalAssignments * 0.15;
         return costA - costB || a.id.localeCompare(b.id);
       });
       for (const candidate of options) {
         const cost = candidate.sameDayVsavPenalty + candidate.nightVsavPenalty +
-          (candidate.lastFamily === post.family ? 18 : 0) + candidate.sameRoleCount * 8 +
+          (candidate.lastFamilies.has(post.family) ? 18 : 0) + candidate.sameRoleCount * 8 +
           candidate.totalAssignments * 0.15;
         used.add(candidate.id); chosen.set(post.id, candidate);
         search(index + 1, score + cost);
