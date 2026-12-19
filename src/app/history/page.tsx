@@ -7,7 +7,8 @@ import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, FileText, Loader2, Penci
 
 type Sheet = { id: string; serviceDate: string; shift: "jour" | "nuit"; status: string; sourceFileName: string | null; createdAt: string; presentCount: number };
 type Agent = { id: string; matricule: string | null; firstName: string; lastName: string; grade: string; regime: "12h" | "24h"; active: boolean };
-type Assignment = { id: string; agentId: string; family: string; vehicle: string; functionName: string; competencyCode: string; firstName: string; lastName: string; grade: string; locked: boolean; manual: boolean };\ntype Detail = Sheet & { agents: Agent[]; assignments: Assignment[] };
+type Assignment = { id: string; agentId: string; family: string; vehicle: string; functionName: string; competencyCode: string; firstName: string; lastName: string; grade: string; locked: boolean; manual: boolean };
+type Detail = Sheet & { agents: Agent[]; assignments: Assignment[] };
 const grades: Record<string,string> = { sapeur:"Sapeur",caporal:"Caporal",caporal_chef:"Caporal-chef",sergent:"Sergent",sergent_chef:"Sergent-chef",adjudant:"Adjudant",adjudant_chef:"Adjudant-chef",lieutenant:"Lieutenant",capitaine:"Capitaine",commandant:"Commandant",autre:"Autre" };
 const dateLabel = (value:string) => new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
 
@@ -21,7 +22,8 @@ export default function HistoryPage() {
   const [filter,setFilter] = useState<"toutes"|"jour"|"nuit">("toutes");
   const [search,setSearch] = useState("");
   const [loading,setLoading] = useState(true);
-  const [saving,setSaving] = useState(false);\n  const [generating,setGenerating] = useState(false);
+  const [saving,setSaving] = useState(false);
+  const [generating,setGenerating] = useState(false);
   const [error,setError] = useState("");
   const [message,setMessage] = useState("");
 
