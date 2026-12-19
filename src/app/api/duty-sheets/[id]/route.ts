@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { agents, dutySheetAgents, dutySheets } from "@/db/schema";
+import { agents, assignments, dutySheetAgents, dutySheets } from "@/db/schema";
 import { getCurrentSession, isAdministrator } from "@/lib/authorization";
 
 export const runtime = "nodejs";
@@ -25,7 +25,15 @@ export async function GET(_request: Request, context: Context) {
     .innerJoin(agents, eq(agents.id, dutySheetAgents.agentId))
     .where(eq(dutySheetAgents.dutySheetId, id))
     .orderBy(agents.lastName, agents.firstName);
-  return NextResponse.json({ data: { ...sheet, agents: present } });
+  const assigned = await db.select({
+    id: assignments.id, agentId: assignments.agentId, family: assignments.family,
+    vehicle: assignments.vehicle, functionName: assignments.functionName,
+    competencyCode: assignments.competencyCode, locked: assignments.locked,
+    manual: assignments.manual, firstName: agents.firstName, lastName: agents.lastName,
+    grade: agents.grade
+  }).from(assignments).innerJoin(agents, eq(agents.id, assignments.agentId))
+    .where(eq(assignments.dutySheetId, id));
+  return NextResponse.json({ data: { ...sheet, agents: present, assignments: assigned } });
 }
 
 export async function PUT(request: Request, context: Context) {
