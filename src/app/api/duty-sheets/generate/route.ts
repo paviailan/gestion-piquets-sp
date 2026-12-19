@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { agents, agentCompetencies, assignments, competencies, dutySheetAgents, dutySheets, postTemplates } from "@/db/schema";
+import { agents, agentCompetencies, assignments, competencies, dutySheetAgents, dutySheets, familyEnum, postTemplates } from "@/db/schema";
 import { isAdministrator } from "@/lib/authorization";
 
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ type Candidate = {
   totalAssignments: number; sameRoleCount: number; lastFamilies: Set<string>;
   nightVsavPenalty: number; sameDayVsavPenalty: number;
 };
-type Post = { id: string; shift: "jour" | "nuit"; vehicle: string; family: string; functionName: string; competencyCode: string; requiresChiefGrade: boolean; sortOrder: number };
+type Post = { id: string; shift: "jour" | "nuit"; vehicle: string; family: typeof familyEnum.enumValues[number]; functionName: string; competencyCode: string; requiresChiefGrade: boolean; sortOrder: number };
 
 export async function POST(request: Request) {
   if (!(await isAdministrator())) return NextResponse.json({ error: "Droits administrateur requis." }, { status: 403 });
