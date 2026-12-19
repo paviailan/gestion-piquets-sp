@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { annualTargets, targetAudit } from "@/db/schema";
+import { agents, annualTargets, assignments, dutySheetAgents, dutySheets, targetAudit } from "@/db/schema";
 import { getCurrentSession, isAdministrator } from "@/lib/authorization";
 
 export const runtime = "nodejs";
@@ -28,7 +28,29 @@ export async function GET(request: Request) {
   const year = Number(new URL(request.url).searchParams.get("year") || new Date().getFullYear());
   if (!Number.isInteger(year) || year < 2020 || year > 2100) return NextResponse.json({error:"Année invalide."},{status:400});
   const rows = await db.select().from(annualTargets).where(eq(annualTargets.year,year));
-  return NextResponse.json({data:rows,year});
+  const start = String(year) + "-01-01";
+  const end = String(year) + "-12-31";
+  const presenceRows = await db.select({grade:agents.grade,shift:dutySheets.shift})
+    .from(dutySheetAgents).innerJoin(agents,eq(agents.id,dutySheetAgents.agentId))
+    .innerJoin(dutySheets,eq(dutySheets.id,dutySheetAgents.dutySheetId))
+    .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end)));
+  const assignmentRows = await db.select({
+    grade:agents.grade,family:assignments.family,functionName:assignments.functionName,shift:dutySheets.shift
+  }).from(assignments).innerJoin(agents,eq(agents.id,assignments.agentId))
+    .innerJoin(dutySheets,eq(dutySheets.id,assignments.dutySheetId))
+    .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end)));
+  const presenceCounts = new Map<string,number>();
+  for(const row of presenceRows){const key=[row.grade,row.shift].join("|");presenceCounts.set(key,(presenceCounts.get(key)||0)+1);}
+  const actualCounts = new Map<string,number>();
+  for(const row of assignmentRows){const key=[row.grade,row.family,row.functionName,row.shift].join("|");actualCounts.set(key,(actualCounts.get(key)||0)+1);}
+  const data = rows.map(row=>{
+    const presenceCount = row.grade && row.shift ? (presenceCounts.get([row.grade,row.shift].join("|"))||0) : 0;
+    const key=[row.grade,row.family,row.functionName,row.shift].join("|");
+    const actualCount=actualCounts.get(key)||0;
+    const calculatedTarget=row.mode==="count"?(row.targetCount||0):Math.round(presenceCount*(row.targetPercent||0)/100);
+    return {...row,presenceCount,actualCount,calculatedTarget};
+  });
+  return NextResponse.json({data,year});
 }
 
 export async function PUT(request: Request) {
