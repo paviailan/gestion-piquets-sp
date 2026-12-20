@@ -69,8 +69,12 @@ export async function POST(_request: Request, context: Context) {
     if (invalidQualification) return NextResponse.json({ error: "Validation impossible : une affectation ne respecte pas la qualification ou le grade requis." }, { status: 409 });
 
     const templateKeys = new Set(templates.map(post => [post.vehicle, post.family, post.functionName, post.competencyCode].join("|")));
+    const rowKeys = rows.map(row => [row.vehicle, row.family, row.functionName, row.competencyCode].join("|"));
     const invalid = rows.some(row => !templateKeys.has([row.vehicle, row.family, row.functionName, row.competencyCode].join("|")));
     if (invalid) return NextResponse.json({ error: "Validation impossible : une affectation ne correspond plus à la configuration actuelle des postes." }, { status: 409 });
+    if (rows.length !== templates.length || new Set(rowKeys).size !== rows.length) {
+      return NextResponse.json({ error: "Validation impossible : un poste est affecté plusieurs fois ou le nombre d’affectations ne correspond pas à la feuille." }, { status: 409 });
+    }
 
     await db.update(assignments).set({ locked: true }).where(eq(assignments.dutySheetId, id));
     await db.update(dutySheets).set({ status: "validated", validatedAt: new Date() }).where(and(eq(dutySheets.id, id), eq(dutySheets.status, "draft")));
