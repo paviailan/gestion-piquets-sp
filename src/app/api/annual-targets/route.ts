@@ -74,9 +74,9 @@ export async function PUT(request: Request) {
       );
       const [existing] = await db.select().from(annualTargets).where(where).limit(1);
       const values = {...item,updatedAt:new Date()};
+      const newValues={mode:item.mode,targetCount:item.targetCount,targetPercent:item.targetPercent};
       if(existing){
         const previousValues={mode:existing.mode,targetCount:existing.targetCount,targetPercent:existing.targetPercent};
-        const newValues={mode:item.mode,targetCount:item.targetCount,targetPercent:item.targetPercent};
         await db.update(annualTargets).set(values).where(eq(annualTargets.id,existing.id));
         await db.insert(targetAudit).values({targetId:existing.id,previousValues,newValues,changedAt:new Date()});
       } else {
