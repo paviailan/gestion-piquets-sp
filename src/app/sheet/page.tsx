@@ -2,6 +2,7 @@
 
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Users, XCircle } from "lucide-react";
 
@@ -52,6 +53,7 @@ function parseCsv(content: string): string[] {
 }
 
 export default function DutySheetImportPage() {
+  const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -113,7 +115,7 @@ export default function DutySheetImportPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Enregistrement impossible.");
-      setMessage(`Feuille enregistrée : ${result.data.presentCount} agent(s) présent(s) pour la garde de ${shift} du ${date}.`);
+      router.push("/sheet/" + result.data.id);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Enregistrement impossible.");
     } finally { setSaving(false); }
@@ -167,7 +169,7 @@ export default function DutySheetImportPage() {
         {duplicateIds.length > 0 && <p className="px-5 pb-4 text-sm text-red-700">Un même agent est sélectionné plusieurs fois. Corrige les doublons avant de continuer.</p>}
       </section>}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-5 text-slate-500"><FileSpreadsheet className="mr-2 inline" size={16}/> Les feuilles XLSX et PDF, ainsi que la génération automatique des piquets, seront ajoutées dans les étapes suivantes. L’import actuel enregistre uniquement les présences : il ne modifie pas le planning de travail des agents.</div>
+      <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-5 text-slate-500"><FileSpreadsheet className="mr-2 inline" size={16}/> Après l’enregistrement, tu accèdes directement à la gestion des piquets de cette garde. L’import concerne uniquement les présences et ne modifie pas le planning de travail des agents.</div>
     </div>
   </main>;
 }
