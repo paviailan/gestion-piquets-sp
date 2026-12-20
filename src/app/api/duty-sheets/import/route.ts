@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const inputSchema = z.object({
-  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {\n    const parsed = new Date(value + "T00:00:00.000Z");\n    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;\n  }, "Date de garde invalide."),
   shift: z.enum(["jour", "nuit"]),
   sourceFileName: z.string().trim().min(1).max(255),
   agentIds: z.array(z.string().uuid()).min(1).max(300)
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       status: "draft"
     }).returning({ id: dutySheets.id, serviceDate: dutySheets.serviceDate, shift: dutySheets.shift, status: dutySheets.status });
 
-    await db.insert(dutySheetAgents).values(agentIds.map(agentId => ({ dutySheetId: sheet.id, agentId })));
+    createdSheetId = sheet.id;\n    await db.insert(dutySheetAgents).values(agentIds.map(agentId => ({ dutySheetId: sheet.id, agentId })));
     return NextResponse.json({ data: { ...sheet, presentCount: agentIds.length } }, { status: 201 });
   } catch (error) {
     console.error("Duty sheet import error:", error);
