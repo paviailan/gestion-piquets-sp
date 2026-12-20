@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import { ArrowLeft, BarChart3, Download, FileSpreadsheet, Printer, RefreshCw, Users } from "lucide-react";
@@ -108,7 +108,7 @@ export default function StatisticsPage() {
   </main>;
 }
 
-function Metric({icon,label,value}:{icon:React.ReactNode;label:string;value:string|number}) {
+function Metric({icon,label,value}:{icon:ReactNode;label:string;value:string|number}) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-4"><div className="mb-3 inline-flex rounded-xl bg-orange-50 p-2 text-orange-700">{icon}</div><div className="text-xs font-semibold text-slate-500">{label}</div><div className="mt-1 text-2xl font-black tabular-nums">{value}</div></div>;
 }
 function Empty(){return <p className="py-6 text-sm text-slate-400">Aucune affectation enregistrée pour cette période.</p>}
