@@ -36,6 +36,11 @@ export default function ManageDutySheetPage(){
   finally{setLoading(false);}
  }
  useEffect(()=>{if(session)void refresh();},[session,id]);
+ async function analyse(){
+  setAnalysing(true);setError("");setMessage("");
+  try{const r=await fetch("/api/duty-sheets/"+id+"/diagnostics",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Analyse impossible.");setDiagnostics(j.data);}
+  catch(e){setError(e instanceof Error?e.message:"Analyse impossible.");}finally{setAnalysing(false);}
+ }
  async function generate(){
   if(!sheet)return;setGenerating(true);setError("");setMessage("");
   try{const r=await fetch("/api/duty-sheets/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dutySheetId:id})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Génération impossible.");await refresh();setDiagnostics(null);setMessage(j.warning?j.warning+" "+j.data.assignedCount+" poste(s) pourvu(s) sur "+j.data.totalPosts+".":"Répartition générée : "+j.data.assignedCount+" poste(s) pourvu(s) sur "+j.data.totalPosts+".");}
