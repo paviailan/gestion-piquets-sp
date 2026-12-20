@@ -4,10 +4,11 @@ import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Users, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Users, XCircle } from "lucide-react";
 
 type Agent = { id: string; matricule: string | null; firstName: string; lastName: string; grade: string; regime: "12h" | "24h"; active: boolean };
 type Row = { source: string; line: number; agentId: string };
+type ExistingSheet = { id: string; serviceDate: string; shift: "jour" | "nuit"; status: string; presentCount: number; sourceFileName: string | null };
 
 const gradeLabels: Record<string, string> = {
   sapeur: "Sapeur", caporal: "Caporal", caporal_chef: "Caporal-chef", sergent: "Sergent",
@@ -57,6 +58,7 @@ export default function DutySheetImportPage() {
   const { data: session, isPending } = authClient.useSession();
   const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [existingSheets, setExistingSheets] = useState<ExistingSheet[]>([]);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [date, setDate] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; });
@@ -68,11 +70,13 @@ export default function DutySheetImportPage() {
 
   useEffect(() => {
     if (!session) return;
-    fetch("/api/agents", { cache: "no-store" })
-      .then(async response => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Chargement du personnel impossible.");
-        setAgents(result.data);
+    Promise.all([fetch("/api/agents", { cache: "no-store" }), fetch("/api/duty-sheets", { cache: "no-store" })])
+      .then(async ([agentsResponse, sheetsResponse]) => {
+        const agentsResult = await agentsResponse.json();
+        const sheetsResult = await sheetsResponse.json();
+        if (!agentsResponse.ok) throw new Error(agentsResult.error || "Chargement du personnel impossible.");
+        if (!sheetsResponse.ok) throw new Error(sheetsResult.error || "Chargement des feuilles existantes impossible.");
+        setAgents(agentsResult.data); setExistingSheets(sheetsResult.data);
       })
       .catch(reason => setError(reason instanceof Error ? reason.message : "Erreur de chargement."));
   }, [session]);
@@ -134,6 +138,8 @@ export default function DutySheetImportPage() {
       {!isAdmin && <div className="mb-5 rounded-xl bg-blue-50 p-4 text-sm text-blue-900">Compte en lecture seule : seul un administrateur peut importer une feuille de garde.</div>}
       {error && <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><XCircle size={18}/>{error}</div>}
       {message && <div role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"><CheckCircle2 size={18}/>{message}</div>}
+
+      {existingSheets.length > 0 && <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-3"><h2 className="text-lg font-bold">Feuilles déjà enregistrées</h2><p className="text-sm text-slate-500">Reprendre une garde en brouillon ou consulter une feuille validée.</p></div><div className="divide-y divide-slate-100">{existingSheets.slice(0,8).map(sheet=><div key={sheet.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="flex items-center gap-3"><CalendarDays size={18} className="text-orange-700"/><div><div className="text-sm font-bold">{new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(sheet.serviceDate+"T12:00:00Z"))} · {sheet.shift==="jour"?"Jour":"Nuit"}</div><div className="text-xs text-slate-500">{sheet.presentCount} présent(s) · {sheet.status==="draft"?"Brouillon":"Validée"}</div></div></div><Link href={"/sheet/"+sheet.id} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold">Ouvrir</Link></div>)}</div><Link href="/history" className="mt-3 inline-block text-sm font-semibold text-orange-700">Voir tout l’historique →</Link></section>}
 
       <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-lg font-bold">1. Informations de la garde</h2>
