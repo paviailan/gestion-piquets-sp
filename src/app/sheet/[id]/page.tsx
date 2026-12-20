@@ -48,7 +48,7 @@ export default function ManageDutySheetPage(){
  }
  async function save(){
   setSaving(true);setError("");setMessage("");
-  try{const r=await fetch("/api/duty-sheets/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({agentIds:chosen})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Modification impossible.");await refresh();setMessage("Liste des présents enregistrée.");}
+  try{const r=await fetch("/api/duty-sheets/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({agentIds:chosen})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Modification impossible.");await refresh();setDiagnostics(null);setMessage("Liste des présents enregistrée. Relance le contrôle des compétences avant la génération.");}
   catch(e){setError(e instanceof Error?e.message:"Modification impossible.");}finally{setSaving(false);}
  }
  async function updateAssignment(assignmentId:string,patch:{agentId?:string;locked?:boolean}){
