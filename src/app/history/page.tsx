@@ -27,6 +27,7 @@ export default function HistoryPage() {
   const [loading,setLoading] = useState(true);
   const [saving,setSaving] = useState(false);
   const [generating,setGenerating] = useState(false);
+  const [validating,setValidating] = useState(false);
   const [updatingAssignment,setUpdatingAssignment] = useState<string|null>(null);
   const [error,setError] = useState("");
   const [message,setMessage] = useState("");
@@ -66,6 +67,23 @@ export default function HistoryPage() {
       setMessage(result.warning ? result.warning+" "+result.data.assignedCount+" poste(s) pourvu(s) sur "+result.data.totalPosts+"." : "Répartition générée : "+result.data.assignedCount+" poste(s) pourvu(s) sur "+result.data.totalPosts+".");
     } catch(e) { setError(e instanceof Error?e.message:"Génération impossible."); }
     finally { setGenerating(false); }
+  }
+
+  async function validateSheet() {
+    if (!selected || !window.confirm("Valider définitivement cette feuille ? Les présences et les affectations ne pourront plus être modifiées.")) return;
+    setValidating(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/duty-sheets/" + selected.id + "/validate", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error([result.error, ...(result.missing || [])].filter(Boolean).join(" "));
+      await load();
+      await openSheet(selected.id);
+      setMessage("Feuille validée définitivement. Les affectations sont maintenant verrouillées.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Validation impossible.");
+    } finally {
+      setValidating(false);
+    }
   }
 
   async function updateAssignment(assignmentId: string, patch: { agentId?: string; locked?: boolean }) {
@@ -113,7 +131,7 @@ export default function HistoryPage() {
     </section>
     {selected&&<section className="print-sheet mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold tracking-wider text-orange-700">FEUILLE SÉLECTIONNÉE</div><h2 className="mt-1 text-xl font-black">{dateLabel(selected.serviceDate)} · {selected.shift==="jour"?"Jour":"Nuit"}</h2><p className="mt-1 text-sm text-slate-500">{chosen.length} agent(s) sélectionné(s) · {selected.sourceFileName||"Import manuel"}</p></div><div className="flex gap-2 print:hidden"><button onClick={()=>window.print()} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white"><Printer size={15}/> Imprimer / PDF</button><button onClick={()=>setSelected(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">Fermer</button></div></div>
       {!isAdmin&&<p className="mb-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">Consultation seule : seuls les administrateurs peuvent modifier les présences.</p>}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><p className="font-bold">Répartition des piquets</p><p className="text-xs text-slate-500">{selected.assignments?.length||0} affectation(s) enregistrée(s)</p></div>{isAdmin&&selected.status==="draft"&&<button onClick={generate} disabled={generating||chosen.length===0} className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{generating?"Génération…":"Générer les piquets"}</button>}</div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><p className="font-bold">Répartition des piquets</p><p className="text-xs text-slate-500">{selected.assignments?.length||0} affectation(s) enregistrée(s) · {selected.status==="validated"?"Feuille validée":"Brouillon"}</p></div>{isAdmin&&selected.status==="draft"&&<div className="flex flex-wrap gap-2"><button onClick={generate} disabled={generating||chosen.length===0||validating} className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{generating?"Génération…":"Générer les piquets"}</button><button onClick={validateSheet} disabled={validating||generating} className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{validating?"Validation…":"Valider définitivement"}</button></div>}</div>
       {(selected.assignments?.length||0)>0&&<div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{selected.assignments.map(item=><div key={item.id} className="rounded-xl border border-slate-200 p-3"><div className="flex items-start justify-between gap-2"><div className="text-xs font-bold uppercase tracking-wide text-orange-700">{item.vehicle} · {item.functionName}</div>{item.locked?<span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800"><Lock size={12}/> Verrouillé</span>:item.manual?<span className="rounded-full bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-800">Manuel</span>:null}</div><div className="mt-2 font-semibold">{item.firstName} {item.lastName}</div><div className="text-xs text-slate-500">{grades[item.grade]||item.grade} · {item.competencyCode}</div>{isAdmin&&selected.status==="draft"&&<div className="mt-3 flex items-center gap-2"><select value={item.agentId} disabled={updatingAssignment===item.id} onChange={e=>void updateAssignment(item.id,{agentId:e.target.value})} className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs"><option value={item.agentId}>{item.firstName} {item.lastName}</option>{agents.filter(a=>a.active&&chosen.includes(a.id)&&a.id!==item.agentId&&qualifications.some(q=>q.agentId===a.id&&q.code===item.competencyCode&&(!q.requiresChiefGrade||chiefGrades.has(a.grade)))).map(a=><option key={a.id} value={a.id}>{a.firstName} {a.lastName} · {grades[a.grade]||a.grade}</option>)}</select><button title={item.locked?"Déverrouiller le poste":"Verrouiller le poste"} disabled={updatingAssignment===item.id} onClick={()=>void updateAssignment(item.id,{locked:!item.locked})} className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50 disabled:opacity-50">{item.locked?<LockOpen size={16}/>:<Lock size={16}/>}</button></div>}</div>)}</div>}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{agents.filter(a=>a.active).map(agent=><label key={agent.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${chosen.includes(agent.id)?"border-orange-300 bg-orange-50":"border-slate-200"}`}><input type="checkbox" checked={chosen.includes(agent.id)} disabled={!isAdmin||selected.status!=="draft"} onChange={e=>setChosen(current=>e.target.checked?[...current,agent.id]:current.filter(id=>id!==agent.id))} className="h-4 w-4 accent-orange-600"/><span className="min-w-0"><span className="block truncate text-sm font-semibold">{agent.firstName} {agent.lastName}</span><span className="block text-xs text-slate-500">{grades[agent.grade]||agent.grade}{agent.matricule?" · "+agent.matricule:""} · {agent.regime}</span></span></label>)}</div>
       {isAdmin&&selected.status==="draft"&&<div className="mt-5 flex justify-end"><button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?<Loader2 className="animate-spin" size={16}/>:<CheckCircle2 size={16}/>} Enregistrer les modifications</button></div>}
