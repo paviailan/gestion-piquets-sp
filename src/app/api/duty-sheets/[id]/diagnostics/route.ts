@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { agents, agentCompetencies, competencies, dutySheetAgents, dutySheets, postTemplates } from "@/db/schema";
 import { getCurrentSession } from "@/lib/authorization";
@@ -28,7 +28,7 @@ export async function GET(_request: Request, context: Context) {
     const templates = await db.select({
       id: postTemplates.id, vehicle: postTemplates.vehicle, family: postTemplates.family,
       functionName: postTemplates.functionName, competencyCode: postTemplates.competencyCode,
-      requiresChiefGrade: competencies.requiresChiefGrade
+      requiresChiefGrade: competencies.requiresChiefGrade, competencyActive: competencies.active
     }).from(postTemplates)
       .leftJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
       .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true)));
@@ -38,7 +38,7 @@ export async function GET(_request: Request, context: Context) {
       agentId: agentCompetencies.agentId, code: competencies.code
     }).from(agentCompetencies)
       .innerJoin(competencies, eq(competencies.id, agentCompetencies.competencyId))
-      .where(eq(competencies.active, true)) : [];
+      .where(and(inArray(agentCompetencies.agentId, ids), eq(competencies.active, true))) : [];
 
     const posts = templates.map(post => {
       const qualified = present.filter(agent =>
