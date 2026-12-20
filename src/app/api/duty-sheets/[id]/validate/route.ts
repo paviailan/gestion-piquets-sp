@@ -76,9 +76,18 @@ export async function POST(_request: Request, context: Context) {
       return NextResponse.json({ error: "Validation impossible : un poste est affecté plusieurs fois ou le nombre d’affectations ne correspond pas à la feuille." }, { status: 409 });
     }
 
+    // Basculer d’abord le statut de façon conditionnelle : les API de modification
+    // refusent ensuite toute écriture sur une feuille qui n’est plus en brouillon.
+    const validatedAt = new Date();
+    const [validatedSheet] = await db.update(dutySheets)
+      .set({ status: "validated", validatedAt })
+      .where(and(eq(dutySheets.id, id), eq(dutySheets.status, "draft")))
+      .returning({ id: dutySheets.id });
+    if (!validatedSheet) {
+      return NextResponse.json({ error: "Cette feuille vient d’être validée par une autre action. Actualisez la page." }, { status: 409 });
+    }
     await db.update(assignments).set({ locked: true }).where(eq(assignments.dutySheetId, id));
-    await db.update(dutySheets).set({ status: "validated", validatedAt: new Date() }).where(and(eq(dutySheets.id, id), eq(dutySheets.status, "draft")));
-    return NextResponse.json({ data: { id, status: "validated", validatedAt: new Date().toISOString(), assignmentCount: rows.length } });
+    return NextResponse.json({ data: { id, status: "validated", validatedAt: validatedAt.toISOString(), assignmentCount: rows.length } });
   } catch (error) {
     console.error("Validate duty sheet error:", error);
     return NextResponse.json({ error: "La validation a échoué. Réessayez ou contactez un administrateur." }, { status: 500 });
