@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { agents, assignments, competencies, dutySheetAgents, dutySheets, postTemplates } from "@/db/schema";
+import { agents, agentCompetencies, assignments, competencies, dutySheetAgents, dutySheets, postTemplates } from "@/db/schema";
 import { isAdministrator } from "@/lib/authorization";
 
 export const runtime = "nodejs";
@@ -24,6 +24,8 @@ export async function POST(_request: Request, context: Context) {
     }).from(postTemplates)
       .innerJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
       .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true), eq(competencies.active, true)));
+
+    if (!templates.length) return NextResponse.json({ error: "Validation impossible : aucun poste actif n’est configuré pour cette garde." }, { status: 409 });
 
     const present = await db.select({ agentId: dutySheetAgents.agentId })
       .from(dutySheetAgents).where(eq(dutySheetAgents.dutySheetId, id));
@@ -52,6 +54,19 @@ export async function POST(_request: Request, context: Context) {
     if (new Set(rows.map(row => row.agentId)).size !== rows.length) {
       return NextResponse.json({ error: "Validation impossible : un agent est affecté à plusieurs postes." }, { status: 409 });
     }
+
+    const qualifications = await db.select({
+      agentId: agentCompetencies.agentId, code: competencies.code,
+      requiresChiefGrade: competencies.requiresChiefGrade
+    }).from(agentCompetencies)
+      .innerJoin(competencies, eq(competencies.id, agentCompetencies.competencyId))
+      .where(eq(competencies.active, true));
+    const chiefGrades = new Set(["sergent", "sergent_chef", "adjudant", "adjudant_chef"]);
+    const invalidQualification = rows.some(row => !qualifications.some(q =>
+      q.agentId === row.agentId && q.code === row.competencyCode &&
+      (!q.requiresChiefGrade || chiefGrades.has(row.grade))
+    ));
+    if (invalidQualification) return NextResponse.json({ error: "Validation impossible : une affectation ne respecte pas la qualification ou le grade requis." }, { status: 409 });
 
     const templateKeys = new Set(templates.map(post => [post.vehicle, post.family, post.functionName, post.competencyCode].join("|")));
     const invalid = rows.some(row => !templateKeys.has([row.vehicle, row.family, row.functionName, row.competencyCode].join("|")));
