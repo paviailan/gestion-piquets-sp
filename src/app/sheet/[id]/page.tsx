@@ -9,7 +9,8 @@ import { ArrowLeft, CheckCircle2, Loader2, Lock, LockOpen, Printer, Users } from
 type Agent={id:string;matricule:string|null;firstName:string;lastName:string;grade:string;regime:"12h"|"24h";active:boolean};
 type Qualification={agentId:string;code:string;requiresChiefGrade:boolean};
 type Assignment={id:string;agentId:string;family:string;vehicle:string;functionName:string;competencyCode:string;firstName:string;lastName:string;grade:string;locked:boolean;manual:boolean};
-type Sheet={id:string;serviceDate:string;shift:"jour"|"nuit";status:string;sourceFileName:string|null;agents:Agent[];assignments:Assignment[]};\ntype Diagnostics={presentCount:number;totalPosts:number;impossibleCount:number;inactivePresent:string[];unqualifiedAgents:string[];posts:{vehicle:string;family:string;functionName:string;competencyCode:string;eligibleCount:number;eligibleAgents:{id:string;name:string}[];issue:string|null}[];canGenerate:boolean};
+type Sheet={id:string;serviceDate:string;shift:"jour"|"nuit";status:string;sourceFileName:string|null;agents:Agent[];assignments:Assignment[]};
+type Diagnostics={presentCount:number;totalPosts:number;impossibleCount:number;inactivePresent:string[];unqualifiedAgents:string[];posts:{vehicle:string;family:string;functionName:string;competencyCode:string;eligibleCount:number;eligibleAgents:{id:string;name:string}[];issue:string|null}[];canGenerate:boolean};
 const chiefGrades=new Set(["sergent","sergent_chef","adjudant","adjudant_chef"]);
 const grades:Record<string,string>={sapeur:"Sapeur",caporal:"Caporal",caporal_chef:"Caporal-chef",sergent:"Sergent",sergent_chef:"Sergent-chef",adjudant:"Adjudant",adjudant_chef:"Adjudant-chef",lieutenant:"Lieutenant",capitaine:"Capitaine",commandant:"Commandant",autre:"Autre"};
 const dateLabel=(v:string)=>new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(v+"T12:00:00Z"));
