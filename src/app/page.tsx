@@ -30,6 +30,7 @@ const navItems = [
   { label: "Personnel", icon: Users },
   { label: "Objectifs annuels", icon: BarChart3 },
   { label: "Historique", icon: CalendarDays },
+  { label: "Statistiques", icon: BarChart3 },
   { label: "Paramètres", icon: Settings2 }
 ];
 
@@ -52,7 +53,7 @@ export default function Home() {
         <div className="station-label">ESPACE DE TRAVAIL</div>
         <nav>
           {navItems.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); if (label === "Personnel") router.push("/personnel"); if (label === "Paramètres") router.push("/settings"); if (label === "Objectifs annuels") router.push("/objectives"); if (label === "Feuille de garde") router.push("/sheet"); if (label === "Historique") router.push("/history"); }}>
+            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); if (label === "Personnel") router.push("/personnel"); if (label === "Paramètres") router.push("/settings"); if (label === "Objectifs annuels") router.push("/objectives"); if (label === "Feuille de garde") router.push("/sheet"); if (label === "Historique") router.push("/history"); if (label === "Statistiques") router.push("/statistics"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Feuille de garde" && <span className="nav-dot"/>}
             </button>
           ))}
