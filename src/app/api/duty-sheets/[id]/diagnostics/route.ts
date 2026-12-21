@@ -50,7 +50,7 @@ export async function GET(_request: Request, context: Context) {
         vehicle: post.vehicle, family: post.family, functionName: post.functionName,
         competencyCode: post.competencyCode, eligibleCount: qualified.length,
         eligibleAgents: qualified.map(agent => ({ id: agent.id, name: agent.firstName + " " + agent.lastName })),
-        issue: !post.requiresChiefGrade && post.competencyCode === null
+        issue: post.competencyActive !== true
           ? "Compétence non configurée ou inactive"
           : qualified.length === 0
             ? "Aucun agent présent ne possède la compétence et le grade requis"
@@ -66,7 +66,7 @@ export async function GET(_request: Request, context: Context) {
       data: {
         dutySheetId: id, shift: sheet.shift, presentCount: present.filter(a => a.active).length,
         totalPosts: templates.length, impossibleCount: impossiblePosts.length,
-        inactivePresent, unqualifiedAgents, posts, canGenerate: present.some(a => a.active) && templates.length > 0
+        inactivePresent, unqualifiedAgents, posts, canGenerate: present.some(a => a.active) && templates.length > 0 && impossiblePosts.length === 0
       }
     });
   } catch (error) {
