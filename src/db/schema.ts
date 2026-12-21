@@ -105,7 +105,7 @@ export const postTemplates = pgTable("post_templates", {
 export const assignmentAudits = pgTable("assignment_audits", {
   id: uuid("id").defaultRandom().primaryKey(),
   dutySheetId: uuid("duty_sheet_id").notNull().references(() => dutySheets.id, { onDelete: "cascade" }),
-  assignmentId: uuid("assignment_id").notNull().references(() => assignments.id, { onDelete: "cascade" }),
+  assignmentId: uuid("assignment_id").references(() => assignments.id, { onDelete: "set null" }),
   actorUserId: text("actor_user_id"),
   actorEmail: varchar("actor_email", { length: 255 }).notNull(),
   action: varchar("action", { length: 30 }).notNull(),
