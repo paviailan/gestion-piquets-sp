@@ -3,7 +3,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { agents, agentCompetencies, assignments, assignmentAudits, competencies, dutySheetAgents, dutySheets } from "@/db/schema";
-import { getCurrentSession, isAdministrator } from "@/lib/authorization";
+import { getCurrentSession } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +19,8 @@ const inputSchema = z.object({
 const chiefGrades = new Set(["sergent", "sergent_chef", "adjudant", "adjudant_chef"]);
 
 export async function PATCH(request: Request, context: Context) {
-  if (!(await isAdministrator())) return NextResponse.json({ error: "Droits administrateur requis." }, { status: 403 });
+  const session = await getCurrentSession();
+  if (!session || (session.user as { role?: string }).role !== "admin") return NextResponse.json({ error: "Droits administrateur requis." }, { status: 403 });
   const { id } = await context.params;
   const parsed = inputSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Modification invalide." }, { status: 400 });
@@ -58,18 +59,15 @@ export async function PATCH(request: Request, context: Context) {
     updates.agentId = agent.id;
     updates.manual = true;
   }
-  if (parsed.data.locked !== undefined) {
-    updates.locked = parsed.data.locked;
-    if (!parsed.data.locked) updates.manual = false;
-  }
+  if (parsed.data.locked !== undefined) updates.locked = parsed.data.locked;
 
   const changedAgent = updates.agentId !== undefined && updates.agentId !== current.agentId;
   const changedLock = updates.locked !== undefined && updates.locked !== current.locked;
+  if (changedAgent) updates.manual = true;
+  else if (changedLock && updates.locked === false) updates.manual = false;
   if (changedAgent || changedLock) {
     await db.update(assignments).set(updates).where(eq(assignments.id, current.id));
-    const session = await getCurrentSession();
-    if (session) {
-      await db.insert(assignmentAudits).values({
+    await db.insert(assignmentAudits).values({
         dutySheetId: id,
         assignmentId: current.id,
         actorUserId: session.user.id,
