@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db";
-import { agents, assignments, dutySheetAgents, dutySheets } from "@/db/schema";
+import { agents, assignments, assignmentAudits, dutySheetAgents, dutySheets } from "@/db/schema";
 import { getCurrentSession, isAdministrator } from "@/lib/authorization";
 
 export const runtime = "nodejs";
@@ -33,7 +34,25 @@ export async function GET(_request: Request, context: Context) {
     grade: agents.grade
   }).from(assignments).innerJoin(agents, eq(agents.id, assignments.agentId))
     .where(eq(assignments.dutySheetId, id));
-  return NextResponse.json({ data: { ...sheet, agents: present, assignments: assigned } });
+  const previousAgent = alias(agents, "audit_previous_agent");
+  const newAgent = alias(agents, "audit_new_agent");
+  const audit = await db.select({
+    id: assignmentAudits.id,
+    action: assignmentAudits.action,
+    actorEmail: assignmentAudits.actorEmail,
+    changedAt: assignmentAudits.changedAt,
+    previousLocked: assignmentAudits.previousLocked,
+    newLocked: assignmentAudits.newLocked,
+    previousFirstName: previousAgent.firstName,
+    previousLastName: previousAgent.lastName,
+    newFirstName: newAgent.firstName,
+    newLastName: newAgent.lastName
+  }).from(assignmentAudits)
+    .leftJoin(previousAgent, eq(previousAgent.id, assignmentAudits.previousAgentId))
+    .leftJoin(newAgent, eq(newAgent.id, assignmentAudits.newAgentId))
+    .where(eq(assignmentAudits.dutySheetId, id))
+    .orderBy(assignmentAudits.changedAt);
+  return NextResponse.json({ data: { ...sheet, agents: present, assignments: assigned, audit } });
 }
 
 export async function PUT(request: Request, context: Context) {
