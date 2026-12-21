@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { agents, agentCompetencies, assignments, competencies, dutySheetAgents, dutySheets } from "@/db/schema";
-import { isAdministrator } from "@/lib/authorization";
+import { agents, agentCompetencies, assignments, assignmentAudits, competencies, dutySheetAgents, dutySheets } from "@/db/schema";
+import { getCurrentSession, isAdministrator } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,6 +63,24 @@ export async function PATCH(request: Request, context: Context) {
     if (!parsed.data.locked) updates.manual = false;
   }
 
-  await db.update(assignments).set(updates).where(eq(assignments.id, current.id));
+  const changedAgent = updates.agentId !== undefined && updates.agentId !== current.agentId;
+  const changedLock = updates.locked !== undefined && updates.locked !== current.locked;
+  if (changedAgent || changedLock) {
+    await db.update(assignments).set(updates).where(eq(assignments.id, current.id));
+    const session = await getCurrentSession();
+    if (session) {
+      await db.insert(assignmentAudits).values({
+        dutySheetId: id,
+        assignmentId: current.id,
+        actorUserId: session.user.id,
+        actorEmail: session.user.email,
+        action: changedAgent && changedLock ? "agent_and_lock_changed" : changedAgent ? "agent_changed" : updates.locked ? "locked" : "unlocked",
+        previousAgentId: changedAgent ? current.agentId : null,
+        newAgentId: changedAgent ? updates.agentId! : null,
+        previousLocked: changedLock ? current.locked : null,
+        newLocked: changedLock ? updates.locked! : null
+      });
+    }
+  }
   return NextResponse.json({ data: { id: current.id, ...updates } });
 }
