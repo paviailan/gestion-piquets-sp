@@ -1,7 +1,7 @@
 CREATE TABLE assignment_audits (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   duty_sheet_id uuid NOT NULL REFERENCES duty_sheets(id) ON DELETE CASCADE,
-  assignment_id uuid NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+  assignment_id uuid REFERENCES assignments(id) ON DELETE SET NULL,
   actor_user_id text,
   actor_email varchar(255) NOT NULL,
   action varchar(30) NOT NULL,
