@@ -1,0 +1,26 @@
+name: Vérification du projet
+
+on:
+  push:
+    branches:
+      - feature/statistiques-exports
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer les dépendances
+        run: npm install
+      - name: Vérifier TypeScript
+        run: npx tsc --noEmit
+      - name: Compiler Next.js
+        run: npm run build
