@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { agents, agentCompetencies, annualTargets, assignments, competencies, dutySheetAgents, dutySheets, familyEnum, postTemplates } from "@/db/schema";
 import { isAdministrator } from "@/lib/authorization";
+import { optimizeAssignments } from "@/lib/assignment-optimizer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -184,57 +185,14 @@ export async function POST(request: Request) {
       candidateMap.set(post.id, candidates);
     }
 
-    const ordered = [...postsToGenerate].sort((a,b) =>
-      (candidateMap.get(a.id)!.length - candidateMap.get(b.id)!.length) ||
-      (a.sortOrder - b.sortOrder) || a.vehicle.localeCompare(b.vehicle)
-    );
-    const used = new Set<string>();
-    const chosen = new Map<string, Candidate>();
-    function objectiveCost(candidate: Candidate, post: Post) {
-      const key = objectiveKey(candidate.grade, post.family);
-      const target = objectiveTargets.get(key);
-      if (target === undefined || target <= 0) return 0;
-      const progress = objectiveProgress.get(key) || 0;
-      return progress < target ? -25 : 25 + (progress - target + 1) * 2;
-    }
-    let best = new Map<string, Candidate>();
-    let bestFilled = -1;
-    let bestScore = Number.POSITIVE_INFINITY;
-    let visited = 0;
-    const maxNodes = 50000;
-
-    function search(index: number, score: number) {
-      if (++visited > maxNodes) return;
-      if (chosen.size + (ordered.length - index) < bestFilled) return;
-      if (index >= ordered.length) {
-        if (chosen.size > bestFilled || (chosen.size === bestFilled && score < bestScore)) {
-          bestFilled = chosen.size; bestScore = score; best = new Map(chosen);
-        }
-        return;
-      }
-      const post = ordered[index];
-      const options = [...(candidateMap.get(post.id) || [])].filter(c => !used.has(c.id)).sort((a,b) => {
-        const costA = a.sameDayVsavPenalty + a.nightVsavPenalty + (a.lastFamilies.has(post.family) ? 18 : 0) + a.sameRoleCount * 8 + a.totalAssignments * 0.15 + objectiveCost(a, post);
-        const costB = b.sameDayVsavPenalty + b.nightVsavPenalty + (b.lastFamilies.has(post.family) ? 18 : 0) + b.sameRoleCount * 8 + b.totalAssignments * 0.15 + objectiveCost(b, post);
-        return costA - costB || a.id.localeCompare(b.id);
-      });
-      for (const candidate of options) {
-        const targetKey = objectiveKey(candidate.grade, post.family);
-        const cost = candidate.sameDayVsavPenalty + candidate.nightVsavPenalty +
-          (candidate.lastFamilies.has(post.family) ? 18 : 0) + candidate.sameRoleCount * 8 +
-          candidate.totalAssignments * 0.15 + objectiveCost(candidate, post);
-        used.add(candidate.id); chosen.set(post.id, candidate);
-        objectiveProgress.set(targetKey, (objectiveProgress.get(targetKey) || 0) + 1);
-        search(index + 1, score + cost);
-        const nextProgress = (objectiveProgress.get(targetKey) || 1) - 1;
-        if (nextProgress > 0) objectiveProgress.set(targetKey, nextProgress);
-        else objectiveProgress.delete(targetKey);
-        chosen.delete(post.id); used.delete(candidate.id);
-        if (visited > maxNodes) break;
-      }
-      search(index + 1, score + 1000);
-    }
-    search(0, 0);
+    const optimization = optimizeAssignments({
+      posts: postsToGenerate,
+      candidateMap,
+      objectiveTargets,
+      objectiveProgress,
+      maxNodes: 50000,
+    });
+    const best = optimization.assignments;
 
     const assignmentsToSave = postsToGenerate.flatMap(post => {
       const candidate = best.get(post.id);
