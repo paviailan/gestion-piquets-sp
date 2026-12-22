@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       functionName: assignments.functionName, serviceDate: dutySheets.serviceDate,
       shift: dutySheets.shift
     }).from(assignments).innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
-      .where(and(inArray(assignments.agentId, presentIds), ne(dutySheets.id, sheet.id)))
+      .where(and(inArray(assignments.agentId, presentIds), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")))
       .orderBy(desc(dutySheets.serviceDate), desc(dutySheets.createdAt));
 
     const year = Number(String(sheet.serviceDate).slice(0, 4));
@@ -79,14 +79,14 @@ export async function POST(request: Request) {
     }).from(dutySheetAgents)
       .innerJoin(agents, eq(agents.id, dutySheetAgents.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, dutySheetAgents.dutySheetId))
-      .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id)));
+      .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")));
     const annualAssignments = await db.select({
       grade: agents.grade, family: assignments.family, functionName: assignments.functionName,
       shift: dutySheets.shift
     }).from(assignments)
       .innerJoin(agents, eq(agents.id, assignments.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
-      .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id)));
+      .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")));
     const objectiveKey = (grade: string, family: string, functionName: string, shift: string) => [grade, family, functionName, shift].join("|");
     const gradePresenceCounts = new Map<string, number>();
     for (const row of annualPresence) {
