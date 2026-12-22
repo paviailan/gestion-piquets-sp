@@ -86,7 +86,16 @@ export async function POST(_request: Request, context: Context) {
     if (!validatedSheet) {
       return NextResponse.json({ error: "Cette feuille vient d’être validée par une autre action. Actualisez la page." }, { status: 409 });
     }
-    await db.update(assignments).set({ locked: true }).where(eq(assignments.dutySheetId, id));
+    try {
+      await db.update(assignments).set({ locked: true }).where(eq(assignments.dutySheetId, id));
+    } catch (lockError) {
+      // Si le verrouillage échoue après le changement de statut, remettre la feuille
+      // en brouillon pour éviter une validation partielle.
+      await db.update(dutySheets)
+        .set({ status: "draft", validatedAt: null })
+        .where(and(eq(dutySheets.id, id), eq(dutySheets.status, "validated"), eq(dutySheets.validatedAt, validatedAt)));
+      throw lockError;
+    }
     return NextResponse.json({ data: { id, status: "validated", validatedAt: validatedAt.toISOString(), assignmentCount: rows.length } });
   } catch (error) {
     console.error("Validate duty sheet error:", error);
