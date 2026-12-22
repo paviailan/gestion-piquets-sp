@@ -22,6 +22,8 @@ jobs:
         run: npm install
       - name: Vérifier TypeScript
         run: npx tsc --noEmit
+      - name: Vérifier ESLint
+        run: npm run lint
       - name: Compiler Next.js
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
