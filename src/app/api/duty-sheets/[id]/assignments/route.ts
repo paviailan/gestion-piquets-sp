@@ -32,6 +32,9 @@ export async function PATCH(request: Request, context: Context) {
   const [current] = await db.select().from(assignments)
     .where(and(eq(assignments.id, parsed.data.assignmentId), eq(assignments.dutySheetId, id))).limit(1);
   if (!current) return NextResponse.json({ error: "Affectation introuvable." }, { status: 404 });
+  if (current.locked && parsed.data.agentId !== undefined && parsed.data.agentId !== current.agentId) {
+    return NextResponse.json({ error: "Cette affectation est verrouillée. Déverrouillez-la avant de changer l’agent." }, { status: 409 });
+  }
 
   const updates: { agentId?: string; manual?: boolean; locked?: boolean } = {};
   if (parsed.data.agentId && parsed.data.agentId !== current.agentId) {
