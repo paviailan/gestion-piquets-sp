@@ -25,7 +25,9 @@ export async function GET(request: Request) {
   if (!session) return NextResponse.json({error:"Authentification requise."},{status:401});
   const year = Number(new URL(request.url).searchParams.get("year") || new Date().getFullYear());
   if (!Number.isInteger(year) || year < 2020 || year > 2100) return NextResponse.json({error:"Année invalide."},{status:400});
-  const rows = await db.select().from(annualTargets).where(and(eq(annualTargets.year,year),isNull(annualTargets.functionName),isNull(annualTargets.shift)));
+  const allRows = await db.select().from(annualTargets).where(eq(annualTargets.year,year));
+  const rows = allRows.filter(row=>row.functionName===null&&row.shift===null);
+  const legacyObjectiveCount = allRows.length-rows.length;
   const start = String(year) + "-01-01";
   const end = String(year) + "-12-31";
   const presenceRows = await db.select({grade:agents.grade})
@@ -49,7 +51,7 @@ export async function GET(request: Request) {
     const actualPercent=presenceCount>0?Math.round(actualCount/presenceCount*100):0;
     return {...row,presenceCount,actualCount,calculatedTarget,actualPercent};
   });
-  return NextResponse.json({data,year});
+  return NextResponse.json({data,year,legacyObjectiveCount});
 }
 
 export async function PUT(request: Request) {
