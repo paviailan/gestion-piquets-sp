@@ -14,7 +14,7 @@ const chiefGrades = new Set(["sergent", "sergent_chef", "adjudant", "adjudant_ch
 type Candidate = {
   id: string; grade: string; regime: "12h" | "24h"; competencyCode: string;
   totalAssignments: number; sameRoleCount: number; lastFamilies: Set<string>;
-  nightVsavPenalty: number; sameDayVsavPenalty: number;
+  nightVsavCount: number; nightVsavPenalty: number; sameDayVsavPenalty: number;
 };
 type Post = { id: string; shift: "jour" | "nuit"; vehicle: string; family: typeof familyEnum.enumValues[number]; functionName: string; competencyCode: string; requiresChiefGrade: boolean; sortOrder: number };
 
@@ -69,44 +69,42 @@ export async function POST(request: Request) {
     const yearEnd = String(year) + "-12-31";
     const objectives = await db.select({
       grade: annualTargets.grade, family: annualTargets.family,
-      functionName: annualTargets.functionName, shift: annualTargets.shift,
       mode: annualTargets.mode, targetCount: annualTargets.targetCount,
       targetPercent: annualTargets.targetPercent
     }).from(annualTargets).where(eq(annualTargets.year, year));
-    const objectiveRows = objectives.filter(o => o.grade && o.family && o.functionName && o.shift);
+    const objectiveRows = objectives.filter(o => o.grade && o.family);
     const annualPresence = await db.select({
-      grade: agents.grade, shift: dutySheets.shift, serviceDate: dutySheets.serviceDate
+      grade: agents.grade, serviceDate: dutySheets.serviceDate
     }).from(dutySheetAgents)
       .innerJoin(agents, eq(agents.id, dutySheetAgents.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, dutySheetAgents.dutySheetId))
       .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")));
     const annualAssignments = await db.select({
-      grade: agents.grade, family: assignments.family, functionName: assignments.functionName,
-      shift: dutySheets.shift
+      grade: agents.grade, family: assignments.family
     }).from(assignments)
       .innerJoin(agents, eq(agents.id, assignments.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
       .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")));
-    const objectiveKey = (grade: string, family: string, functionName: string, shift: string) => [grade, family, functionName, shift].join("|");
+    const objectiveKey = (grade: string, family: string) => [grade, family].join("|");
     const gradePresenceCounts = new Map<string, number>();
     for (const row of annualPresence) {
-      const key = [row.grade, row.shift].join("|");
+      const key = row.grade;
       gradePresenceCounts.set(key, (gradePresenceCounts.get(key) || 0) + 1);
     }
     for (const agent of present) {
-      const key = [agent.grade, sheet.shift].join("|");
+      const key = agent.grade;
       gradePresenceCounts.set(key, (gradePresenceCounts.get(key) || 0) + 1);
     }
     const objectiveTargets = new Map<string, number>();
     for (const objective of objectiveRows) {
-      const key = objectiveKey(objective.grade!, objective.family!, objective.functionName!, objective.shift!);
-      const denominator = gradePresenceCounts.get([objective.grade, objective.shift].join("|")) || 0;
+      const key = objectiveKey(objective.grade!, objective.family!);
+      const denominator = gradePresenceCounts.get(objective.grade!) || 0;
       const target = objective.mode === "count" ? (objective.targetCount || 0) : Math.round(denominator * (objective.targetPercent || 0) / 100);
       objectiveTargets.set(key, target);
     }
     const objectiveProgress = new Map<string, number>();
     for (const row of annualAssignments) {
-      const key = objectiveKey(row.grade, row.family, row.functionName, row.shift);
+      const key = objectiveKey(row.grade, row.family);
       objectiveProgress.set(key, (objectiveProgress.get(key) || 0) + 1);
     }
     const sameDateOtherShift = historical.filter(h => h.serviceDate === sheet.serviceDate && h.shift !== sheet.shift);
@@ -141,7 +139,7 @@ export async function POST(request: Request) {
       protectedPostKeys.add(key);
       const protectedPresentAgent = present.find(agent => agent.id === item.agentId);
       if (protectedPresentAgent) {
-        const targetKey = objectiveKey(protectedPresentAgent.grade, item.family, item.functionName, sheet.shift);
+        const targetKey = objectiveKey(protectedPresentAgent.grade, item.family);
         if (objectiveTargets.has(targetKey)) objectiveProgress.set(targetKey, (objectiveProgress.get(targetKey) || 0) + 1);
       }
     }
@@ -173,13 +171,14 @@ export async function POST(request: Request) {
         const history = historyByAgent.get(agent.id) || [];
         const lastFamilies = lastFamiliesByAgent.get(agent.id) || new Set<string>();
         const sameRoleCount = history.filter(h => h.family === post.family && h.functionName === post.functionName).length;
+        const nightVsavCount = history.filter(h => h.shift === "nuit" && h.family === "VSAV").length;
         const sameDayVsavPenalty = agent.regime === "24h" && post.family === "VSAV" &&
           sameDateOtherShift.some(h => h.agentId === agent.id && h.family === "VSAV") ? 100 : 0;
-        const nightVsavPenalty = sheet.shift === "nuit" && post.family === "VSAV" &&
-          !["caporal", "caporal_chef", "sergent"].includes(agent.grade) ? 2 : 0;
+        const nightVsavPenalty = sheet.shift === "nuit" && post.family === "VSAV"
+          ? nightVsavCount * 6 + (!["caporal", "caporal_chef", "sergent"].includes(agent.grade) ? 2 : 0) : 0;
         return [{
           id: agent.id, grade: agent.grade, regime: agent.regime, competencyCode: post.competencyCode,
-          totalAssignments: history.length, sameRoleCount, lastFamilies, nightVsavPenalty, sameDayVsavPenalty
+          totalAssignments: history.length, sameRoleCount, lastFamilies, nightVsavCount, nightVsavPenalty, sameDayVsavPenalty
         }];
       });
       candidateMap.set(post.id, candidates);
@@ -192,7 +191,7 @@ export async function POST(request: Request) {
     const used = new Set<string>();
     const chosen = new Map<string, Candidate>();
     function objectiveCost(candidate: Candidate, post: Post) {
-      const key = objectiveKey(candidate.grade, post.family, post.functionName, post.shift);
+      const key = objectiveKey(candidate.grade, post.family);
       const target = objectiveTargets.get(key);
       if (target === undefined || target <= 0) return 0;
       const progress = objectiveProgress.get(key) || 0;
@@ -220,7 +219,7 @@ export async function POST(request: Request) {
         return costA - costB || a.id.localeCompare(b.id);
       });
       for (const candidate of options) {
-        const targetKey = objectiveKey(candidate.grade, post.family, post.functionName, post.shift);
+        const targetKey = objectiveKey(candidate.grade, post.family);
         const cost = candidate.sameDayVsavPenalty + candidate.nightVsavPenalty +
           (candidate.lastFamilies.has(post.family) ? 18 : 0) + candidate.sameRoleCount * 8 +
           candidate.totalAssignments * 0.15 + objectiveCost(candidate, post);
