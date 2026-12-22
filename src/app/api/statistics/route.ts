@@ -40,13 +40,13 @@ export async function GET(request: Request) {
     const agentMap = new Map<string, {
       agentId: string; firstName: string; lastName: string; grade: string;
       presences: number; dayPresences: number; nightPresences: number; assignments: number;
-      byFamily: Record<string, number>; byFunction: Record<string, number>;
+      byFamily: Record<string, number>; byFamilyPercent: Record<string, number>; byFunction: Record<string, number>;
     }>();
     for (const row of presenceRows) {
       const current = agentMap.get(row.agentId) || {
         agentId: row.agentId, firstName: row.firstName, lastName: row.lastName, grade: row.grade,
         presences: 0, dayPresences: 0, nightPresences: 0, assignments: 0,
-        byFamily: {}, byFunction: {}
+        byFamily: {}, byFamilyPercent: {}, byFunction: {}
       };
       current.presences += 1;
       if (row.shift === "jour") current.dayPresences += 1;
@@ -72,6 +72,10 @@ export async function GET(request: Request) {
       familyMap.set(row.family, (familyMap.get(row.family) || 0) + 1);
       functionMap.set(row.functionName, (functionMap.get(row.functionName) || 0) + 1);
       shiftMap.set(row.shift, (shiftMap.get(row.shift) || 0) + 1);
+    }
+
+    for (const agent of agentMap.values()) {
+      agent.byFamilyPercent = Object.fromEntries(["VSAV", "FPT", "EPC", "VLPC"].map(family => [family, agent.presences > 0 ? Math.round(((agent.byFamily[family] || 0) / agent.presences) * 100) : 0]));
     }
 
     const toRows = (map: Map<string, number>) => Array.from(map, ([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
