@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     }).from(dutySheetAgents)
       .innerJoin(agents, eq(agents.id, dutySheetAgents.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, dutySheetAgents.dutySheetId))
-      .where(and(gte(dutySheets.serviceDate, start), lte(dutySheets.serviceDate, end)));
+      .where(and(gte(dutySheets.serviceDate, start), lte(dutySheets.serviceDate, end), eq(dutySheets.status, "validated")));
 
     const assignmentRows = await db.select({
       agentId: assignments.agentId, firstName: agents.firstName, lastName: agents.lastName,
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     }).from(assignments)
       .innerJoin(agents, eq(agents.id, assignments.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
-      .where(and(gte(dutySheets.serviceDate, start), lte(dutySheets.serviceDate, end)));
+      .where(and(gte(dutySheets.serviceDate, start), lte(dutySheets.serviceDate, end), eq(dutySheets.status, "validated")));
 
     const agentMap = new Map<string, {
       agentId: string; firstName: string; lastName: string; grade: string;
