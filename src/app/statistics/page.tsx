@@ -8,7 +8,7 @@ import { ArrowLeft, BarChart3, Download, FileSpreadsheet, Printer, RefreshCw, Us
 type AgentStat = {
   agentId: string; firstName: string; lastName: string; grade: string;
   presences: number; dayPresences: number; nightPresences: number; assignments: number;
-  byFamily: Record<string, number>; byFunction: Record<string, number>;
+  byFamily: Record<string, number>; byFamilyPercent: Record<string, number>; byFunction: Record<string, number>;
 };
 type GroupStat = { label: string; count: number };
 type Statistics = {
@@ -53,11 +53,12 @@ export default function StatisticsPage() {
   function exportCsv() {
     if (!data) return;
     const rows = [
-      ["Nom", "Prénom", "Grade", "Présences", "Présences jour", "Présences nuit", "Affectations", "VSAV", "FPT", "EPC", "VLPC", "Chef", "Conducteur", "Équipier"],
+      ["Nom", "Prénom", "Grade", "Présences", "Présences jour", "Présences nuit", "Affectations", "VSAV", "VSAV %", "FPT", "FPT %", "EPC", "EPC %", "VLPC", "VLPC %", "Chef", "Conducteur", "Équipier"],
       ...data.byAgent.map(a => [
         a.lastName, a.firstName, gradeLabels[a.grade] || a.grade, a.presences, a.dayPresences,
-        a.nightPresences, a.assignments, a.byFamily.VSAV || 0, a.byFamily.FPT || 0,
-        a.byFamily.EPC || 0, a.byFamily.VLPC || 0, a.byFunction.chef || 0,
+        a.nightPresences, a.assignments, a.byFamily.VSAV || 0, a.byFamilyPercent.VSAV || 0,
+        a.byFamily.FPT || 0, a.byFamilyPercent.FPT || 0, a.byFamily.EPC || 0, a.byFamilyPercent.EPC || 0,
+        a.byFamily.VLPC || 0, a.byFamilyPercent.VLPC || 0, a.byFunction.chef || 0,
         a.byFunction.conducteur || 0, a.byFunction.equipier || 0
       ])
     ];
@@ -74,7 +75,7 @@ export default function StatisticsPage() {
     <div className="mx-auto max-w-6xl">
       <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-orange-700"><ArrowLeft size={16}/> Tableau de bord</Link>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-        <div><div className="text-xs font-bold tracking-[.18em] text-orange-700">ANALYSE DE L’ACTIVITÉ</div><h1 className="mt-2 text-3xl font-black">Statistiques annuelles</h1><p className="mt-2 text-sm text-slate-500">Présences et affectations enregistrées dans les feuilles de garde.</p></div>
+        <div><div className="text-xs font-bold tracking-[.18em] text-orange-700">ANALYSE DE L’ACTIVITÉ</div><h1 className="mt-2 text-3xl font-black">Statistiques annuelles</h1><p className="mt-2 text-sm text-slate-500">Présences, affectations et pourcentage de répartition par véhicule pour chaque agent.</p></div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <select aria-label="Année" value={year} onChange={e=>setYear(Number(e.target.value))} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold">{[year-2,year-1,year,year+1].map(y=><option key={y} value={y}>{y}</option>)}</select>
           <button onClick={()=>void load(year)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold"><RefreshCw size={15}/> Actualiser</button>
@@ -99,7 +100,7 @@ export default function StatisticsPage() {
         </section>
         <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-5"><div><h2 className="font-bold">Détail par agent</h2><p className="mt-1 text-xs text-slate-500">Une présence correspond à une garde jour ou nuit ; une garde de 24 h compte deux présences si les deux feuilles sont importées.</p></div><span className="text-xs font-semibold text-slate-500">{data.byAgent.length} agent(s)</span></div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Agent</th><th className="px-4 py-3">Grade</th><th className="px-4 py-3 text-right">Présences</th><th className="px-4 py-3 text-right">Jour</th><th className="px-4 py-3 text-right">Nuit</th><th className="px-4 py-3 text-right">Piquets</th><th className="px-4 py-3">Familles</th></tr></thead><tbody className="divide-y divide-slate-100">{data.byAgent.map(a=><tr key={a.agentId}><td className="px-4 py-3 font-semibold">{a.lastName} {a.firstName}</td><td className="px-4 py-3">{gradeLabels[a.grade]||a.grade}</td><td className="px-4 py-3 text-right tabular-nums">{a.presences}</td><td className="px-4 py-3 text-right tabular-nums">{a.dayPresences}</td><td className="px-4 py-3 text-right tabular-nums">{a.nightPresences}</td><td className="px-4 py-3 text-right tabular-nums">{a.assignments}</td><td className="px-4 py-3 text-xs text-slate-600">{Object.entries(a.byFamily).map(([k,v])=>k+" "+v).join(" · ")||"—"}</td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Agent</th><th className="px-4 py-3">Grade</th><th className="px-4 py-3 text-right">Présences</th><th className="px-4 py-3 text-right">Jour</th><th className="px-4 py-3 text-right">Nuit</th><th className="px-4 py-3 text-right">Piquets</th><th className="px-4 py-3">Familles · % des présences</th></tr></thead><tbody className="divide-y divide-slate-100">{data.byAgent.map(a=><tr key={a.agentId}><td className="px-4 py-3 font-semibold">{a.lastName} {a.firstName}</td><td className="px-4 py-3">{gradeLabels[a.grade]||a.grade}</td><td className="px-4 py-3 text-right tabular-nums">{a.presences}</td><td className="px-4 py-3 text-right tabular-nums">{a.dayPresences}</td><td className="px-4 py-3 text-right tabular-nums">{a.nightPresences}</td><td className="px-4 py-3 text-right tabular-nums">{a.assignments}</td><td className="px-4 py-3 text-xs text-slate-600">{["VSAV","FPT","EPC","VLPC"].map(k=>k+" "+(a.byFamilyPercent[k]||0)+"% ("+(a.byFamily[k]||0)+")").join(" · ")}</td></tr>)}</tbody></table></div>
         </section>
       </>}
       <p className="mt-4 text-xs text-slate-400 print:hidden">Les statistiques reposent uniquement sur les feuilles et affectations enregistrées. Les gardes non importées ne sont pas comptabilisées.</p>
