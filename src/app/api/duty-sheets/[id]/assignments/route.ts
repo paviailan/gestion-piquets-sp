@@ -78,7 +78,6 @@ export async function PATCH(request: Request, context: Context) {
         previousLocked: changedLock ? current.locked : null,
         newLocked: changedLock ? updates.locked! : null
       });
-    }
   }
   return NextResponse.json({ data: { id: current.id, ...updates } });
 }
