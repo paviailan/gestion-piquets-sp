@@ -33,12 +33,12 @@ export async function GET(request: Request) {
   const presenceRows = await db.select({grade:agents.grade,shift:dutySheets.shift})
     .from(dutySheetAgents).innerJoin(agents,eq(agents.id,dutySheetAgents.agentId))
     .innerJoin(dutySheets,eq(dutySheets.id,dutySheetAgents.dutySheetId))
-    .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end)));
+    .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end),eq(dutySheets.status,"validated")));
   const assignmentRows = await db.select({
     grade:agents.grade,family:assignments.family,functionName:assignments.functionName,shift:dutySheets.shift
   }).from(assignments).innerJoin(agents,eq(agents.id,assignments.agentId))
     .innerJoin(dutySheets,eq(dutySheets.id,assignments.dutySheetId))
-    .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end)));
+    .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end),eq(dutySheets.status,"validated")));
   const presenceCounts = new Map<string,number>();
   for(const row of presenceRows){const key=[row.grade,row.shift].join("|");presenceCounts.set(key,(presenceCounts.get(key)||0)+1);}
   const actualCounts = new Map<string,number>();
