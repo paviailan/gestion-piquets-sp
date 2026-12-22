@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { agents, agentCompetencies, annualTargets, assignments, competencies, dutySheetAgents, dutySheets, familyEnum, postTemplates } from "@/db/schema";
 import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
+import { isEligibleForPost } from "@/lib/assignment-eligibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -167,8 +168,11 @@ export async function POST(request: Request) {
     for (const post of postsToGenerate) {
       const candidates = present.flatMap(agent => {
         if (protectedAgents.has(agent.id)) return [];
-        if (!qualified.get(agent.id)?.has(post.competencyCode)) return [];
-        if (post.requiresChiefGrade && !chiefGrades.has(agent.grade)) return [];
+        if (!isEligibleForPost(
+          { active: true, present: true, grade: agent.grade },
+          qualified.get(agent.id) || new Set<string>(),
+          post,
+        )) return [];
         const history = historyByAgent.get(agent.id) || [];
         const lastFamilies = lastFamiliesByAgent.get(agent.id) || new Set<string>();
         const sameRoleCount = history.filter(h => h.family === post.family && h.functionName === post.functionName).length;
