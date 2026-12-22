@@ -20,6 +20,8 @@ jobs:
           node-version: 22
       - name: Installer les dépendances
         run: npm install
+      - name: Tester le moteur d’affectation
+        run: npm test
       - name: Vérifier TypeScript
         run: npx tsc --noEmit
       - name: Vérifier ESLint
