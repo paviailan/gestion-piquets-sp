@@ -62,7 +62,7 @@ export async function GET(request: Request) {
       const current = agentMap.get(row.agentId) || {
         agentId: row.agentId, firstName: row.firstName, lastName: row.lastName, grade: row.grade,
         presences: 0, dayPresences: 0, nightPresences: 0, assignments: 0,
-        byFamily: {}, byFunction: {}
+        byFamily: {}, byFamilyPercent: {}, byFunction: {}
       };
       current.assignments += 1;
       current.byFamily[row.family] = (current.byFamily[row.family] || 0) + 1;
