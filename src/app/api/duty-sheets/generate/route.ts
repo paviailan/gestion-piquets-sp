@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { agents, agentCompetencies, annualTargets, assignments, competencies, dutySheetAgents, dutySheets, familyEnum, postTemplates } from "@/db/schema";
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       grade: annualTargets.grade, family: annualTargets.family,
       mode: annualTargets.mode, targetCount: annualTargets.targetCount,
       targetPercent: annualTargets.targetPercent
-    }).from(annualTargets).where(eq(annualTargets.year, year));
+    }).from(annualTargets).where(and(eq(annualTargets.year, year), isNull(annualTargets.functionName), isNull(annualTargets.shift)));
     const objectiveRows = objectives.filter(o => o.grade && o.family);
     const annualPresence = await db.select({
       grade: agents.grade, serviceDate: dutySheets.serviceDate
