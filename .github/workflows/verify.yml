@@ -23,4 +23,8 @@ jobs:
       - name: Vérifier TypeScript
         run: npx tsc --noEmit
       - name: Compiler Next.js
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          BETTER_AUTH_SECRET: ci-only-build-secret-at-least-32-characters-long
+          BETTER_AUTH_URL: http://localhost:3000
         run: npm run build
