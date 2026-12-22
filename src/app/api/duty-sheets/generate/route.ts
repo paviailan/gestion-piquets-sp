@@ -147,6 +147,22 @@ export async function POST(request: Request) {
     }
 
     const posts: Post[] = templates.map(t => ({ ...t }));
+    const templateByKey = new Map(posts.map(post => [[post.vehicle, post.functionName, post.family, post.competencyCode].join("|"), post]));
+    const presentById = new Map(present.map(agent => [agent.id, agent]));
+    const invalidProtected = protectedAssignments.filter(item => {
+      const key = [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
+      const template = templateByKey.get(key);
+      const agent = presentById.get(item.agentId);
+      return !template || !agent ||
+        !qualified.get(item.agentId)?.has(item.competencyCode) ||
+        (template.requiresChiefGrade && !chiefGrades.has(agent.grade));
+    });
+    if (invalidProtected.length) {
+      return NextResponse.json({
+        error: "Une affectation manuelle ou verrouillée ne correspond plus aux postes, à la présence ou aux qualifications actuelles. Déverrouillez-la ou corrigez-la avant de relancer la génération.",
+        invalidCount: invalidProtected.length
+      }, { status: 409 });
+    }
     const postsToGenerate = posts.filter(post => !protectedPostKeys.has([post.vehicle, post.functionName, post.family, post.competencyCode].join("|")));
     const candidateMap = new Map<string, Candidate[]>();
     for (const post of postsToGenerate) {
