@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { pgTable, uuid, varchar, text, boolean, timestamp, integer, date, pgEnum, uniqueIndex, index, jsonb } from "drizzle-orm/pg-core";
 
 export const gradeEnum = pgEnum("grade", ["sapeur", "caporal", "caporal_chef", "sergent", "sergent_chef", "adjudant", "adjudant_chef", "lieutenant", "capitaine", "commandant", "autre"]);
@@ -76,7 +77,7 @@ export const annualTargets = pgTable("annual_targets", {
   targetCount: integer("target_count"),
   mode: varchar("mode", { length: 20 }).notNull().default("percentage"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
-});
+}, table => [uniqueIndex("annual_targets_family_unique").on(table.year, table.grade, table.family).where(sql`${table.functionName} IS NULL AND ${table.shift} IS NULL`)]);
 
 export const targetAudit = pgTable("target_audit", {
   id: uuid("id").defaultRandom().primaryKey(),
