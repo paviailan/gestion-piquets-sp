@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 22
       - name: Installer les dépendances
-        run: npm install
+        run: npm ci
       - name: Tester le moteur d’affectation
         run: npm test
       - name: Vérifier TypeScript
