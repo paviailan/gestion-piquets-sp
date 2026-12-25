@@ -6,6 +6,7 @@ import { agents, agentCompetencies, annualTargets, assignments, competencies, du
 import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
+import { getNightVsavPenalty, getSameDateVsavPenalty } from "@/lib/assignment-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -177,10 +178,13 @@ export async function POST(request: Request) {
         const lastFamilies = lastFamiliesByAgent.get(agent.id) || new Set<string>();
         const sameRoleCount = history.filter(h => h.family === post.family && h.functionName === post.functionName).length;
         const nightVsavCount = history.filter(h => h.shift === "nuit" && h.family === "VSAV").length;
-        const sameDayVsavPenalty = agent.regime === "24h" && post.family === "VSAV" &&
-          sameDateOtherShift.some(h => h.agentId === agent.id && h.family === "VSAV") ? 100 : 0;
-        const nightVsavPenalty = sheet.shift === "nuit" && post.family === "VSAV"
-          ? nightVsavCount * 6 + (!["caporal", "caporal_chef", "sergent"].includes(agent.grade) ? 2 : 0) : 0;
+        const hasSameDateOtherShiftVsav = sameDateOtherShift.some(h => h.agentId === agent.id && h.family === "VSAV");
+        const sameDayVsavPenalty = getSameDateVsavPenalty({
+          regime: agent.regime, family: post.family, hasSameDateOtherShiftVsav,
+        });
+        const nightVsavPenalty = getNightVsavPenalty({
+          shift: sheet.shift, family: post.family, grade: agent.grade, previousNightVsavCount: nightVsavCount,
+        });
         return [{
           id: agent.id, grade: agent.grade, regime: agent.regime, competencyCode: post.competencyCode,
           totalAssignments: history.length, sameRoleCount, lastFamilies, nightVsavCount, nightVsavPenalty, sameDayVsavPenalty
