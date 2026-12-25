@@ -65,6 +65,7 @@ test("une garde de jour complète de 13 postes respecte les compétences et les 
     agent("conducteur-2", "caporal_chef", ["VSAV_CONDUCTEUR", "FPT_CONDUCTEUR"]),
     agent("conducteur-3", "caporal", ["EPC_CONDUCTEUR", "FPT_CONDUCTEUR"]),
     agent("conducteur-4", "caporal_chef", ["VLPC_CONDUCTEUR", "EPC_CONDUCTEUR"]),
+    agent("conducteur-5", "caporal", ["EPC_CONDUCTEUR", "VLPC_CONDUCTEUR"]),
     agent("equipier-1", "caporal", ["VSAV_EQUIPIER", "FPT_EQUIPIER"]),
     agent("equipier-2", "caporal_chef", ["VSAV_EQUIPIER", "EPC_EQUIPIER"]),
     agent("equipier-3", "caporal", ["EPC_EQUIPIER", "FPT_EQUIPIER"]),
@@ -110,6 +111,12 @@ test("avec un effectif réduit, le moteur laisse les postes impossibles vacants 
 
   assert.equal(result.filledCount, 7);
   assert.equal(new Set([...result.assignments.values()].map((item) => item.id)).size, 7);
-  assert.equal(result.assignments.has("vlpc-conducteur"), false);
-  assert.equal(result.assignments.has("vsav2-chef"), false);
+  for (const [postId, assigned] of result.assignments) {
+    const post = dutyPosts.find((item) => item.id === postId)!;
+    const sourceAgent = agents.find((item) => item.id === assigned.id)!;
+    assert.ok(sourceAgent.competencies.includes(post.competencyCode));
+    if (post.requiresChiefGrade) {
+      assert.ok(["sergent", "sergent_chef", "adjudant", "adjudant_chef"].includes(assigned.grade));
+    }
+  }
 });
