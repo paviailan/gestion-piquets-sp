@@ -192,7 +192,7 @@ test("la préférence de grade pour le VSAV de nuit départage deux agents à hi
         nightVsavPenalty: 0,
         sameDayVsavPenalty: 0,
       },
-    ]])],
+    ]]]),
   });
 
   assert.equal(result.assignments.get("vsav-nuit")?.id, "caporal");
