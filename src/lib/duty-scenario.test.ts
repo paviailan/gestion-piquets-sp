@@ -120,3 +120,80 @@ test("avec un effectif réduit, le moteur laisse les postes impossibles vacants 
     }
   }
 });
+
+
+test("sur une garde de nuit, un agent 24 h déjà affecté au VSAV de jour est évité si une alternative existe", () => {
+  const dayVsavAgent = {
+    id: "agent-24h-deja-vsav-jour",
+    grade: "caporal",
+    totalAssignments: 1,
+    sameRoleCount: 0,
+    lastFamilies: new Set<string>(),
+    nightVsavPenalty: 0,
+    sameDayVsavPenalty: 100,
+  };
+  const alternativeAgent = {
+    id: "agent-autre",
+    grade: "caporal_chef",
+    totalAssignments: 1,
+    sameRoleCount: 0,
+    lastFamilies: new Set<string>(),
+    nightVsavPenalty: 0,
+    sameDayVsavPenalty: 0,
+  };
+
+  const result = optimizeAssignments({
+    posts: [{ id: "vsav-nuit", family: "VSAV", vehicle: "VSAV1", sortOrder: 1 }],
+    candidateMap: new Map([["vsav-nuit", [dayVsavAgent, alternativeAgent]]]),
+  });
+
+  assert.equal(result.assignments.get("vsav-nuit")?.id, "agent-autre");
+});
+
+test("la règle 24 h reste une préférence : le seul agent qualifié peut être affecté au VSAV de nuit", () => {
+  const onlyQualifiedAgent = {
+    id: "agent-24h-seul-qualifie",
+    grade: "caporal",
+    totalAssignments: 1,
+    sameRoleCount: 0,
+    lastFamilies: new Set<string>(),
+    nightVsavPenalty: 0,
+    sameDayVsavPenalty: 100,
+  };
+
+  const result = optimizeAssignments({
+    posts: [{ id: "vsav-nuit", family: "VSAV", vehicle: "VSAV1", sortOrder: 1 }],
+    candidateMap: new Map([["vsav-nuit", [onlyQualifiedAgent]]]),
+  });
+
+  assert.equal(result.filledCount, 1);
+  assert.equal(result.assignments.get("vsav-nuit")?.id, "agent-24h-seul-qualifie");
+});
+
+test("la préférence de grade pour le VSAV de nuit départage deux agents à historique égal", () => {
+  const result = optimizeAssignments({
+    posts: [{ id: "vsav-nuit", family: "VSAV", vehicle: "VSAV1", sortOrder: 1 }],
+    candidateMap: new Map([["vsav-nuit", [
+      {
+        id: "grade-superieur",
+        grade: "sergent_chef",
+        totalAssignments: 0,
+        sameRoleCount: 0,
+        lastFamilies: new Set<string>(),
+        nightVsavPenalty: 2,
+        sameDayVsavPenalty: 0,
+      },
+      {
+        id: "caporal",
+        grade: "caporal",
+        totalAssignments: 0,
+        sameRoleCount: 0,
+        lastFamilies: new Set<string>(),
+        nightVsavPenalty: 0,
+        sameDayVsavPenalty: 0,
+      },
+    ]])],
+  });
+
+  assert.equal(result.assignments.get("vsav-nuit")?.id, "caporal");
+});
