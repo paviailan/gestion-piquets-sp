@@ -99,3 +99,72 @@ test("les objectifs annuels favorisent temporairement la famille sous son object
 
   assert.equal(result.assignments.get("vsav")?.id, "agent-a");
 });
+
+test("un agent polyvalent est conservé pour le poste qui n'a pas d'alternative", () => {
+  const result = optimizeAssignments({
+    posts: [post("poste-polyvalent", "VSAV", 1), post("poste-specialise", "EPC", 2)],
+    candidateMap: new Map([
+      ["poste-polyvalent", [candidate("agent-polyvalent"), candidate("agent-vsav")]],
+      ["poste-specialise", [candidate("agent-polyvalent")]],
+    ]),
+  });
+
+  assert.equal(result.filledCount, 2);
+  assert.equal(result.assignments.get("poste-specialise")?.id, "agent-polyvalent");
+  assert.equal(result.assignments.get("poste-polyvalent")?.id, "agent-vsav");
+});
+
+test("l'historique de rotation est évalué par famille de véhicule", () => {
+  const result = optimizeAssignments({
+    posts: [post("poste-vsav", "VSAV")],
+    candidateMap: new Map([
+      ["poste-vsav", [
+        candidate("deja-vsav", { lastFamilies: new Set(["VSAV"]) }),
+        candidate("vient-fpt", { lastFamilies: new Set(["FPT"]) }),
+      ]],
+    ]),
+  });
+
+  assert.equal(result.assignments.get("poste-vsav")?.id, "vient-fpt");
+});
+
+test("un objectif annuel déjà dépassé ne bloque jamais un poste", () => {
+  const result = optimizeAssignments({
+    posts: [post("poste-vsav", "VSAV")],
+    candidateMap: new Map([
+      ["poste-vsav", [candidate("agent-au-dessus", { grade: "caporal" })]],
+    ]),
+    objectiveTargets: new Map([["caporal|VSAV", 2]]),
+    objectiveProgress: new Map([["caporal|VSAV", 12]]),
+  });
+
+  assert.equal(result.filledCount, 1);
+  assert.equal(result.assignments.get("poste-vsav")?.id, "agent-au-dessus");
+});
+
+test("le moteur produit le même résultat pour les mêmes données", () => {
+  const options = {
+    posts: [post("a", "VSAV", 1), post("b", "EPC", 2), post("c", "FPT", 3)],
+    candidateMap: new Map([
+      ["a", [candidate("agent-1"), candidate("agent-2")]],
+      ["b", [candidate("agent-1"), candidate("agent-3")]],
+      ["c", [candidate("agent-2"), candidate("agent-3")]],
+    ]),
+  };
+
+  const first = optimizeAssignments(options);
+  const second = optimizeAssignments(options);
+  assert.deepEqual([...first.assignments].map(([key, value]) => [key, value.id]), [...second.assignments].map(([key, value]) => [key, value.id]));
+});
+
+test("la pénalité 24 h reste secondaire par rapport au remplissage des postes", () => {
+  const result = optimizeAssignments({
+    posts: [post("vsav-nuit")],
+    candidateMap: new Map([
+      ["vsav-nuit", [candidate("agent-24h", { sameDayVsavPenalty: 100 }), candidate("agent-alternative")]],
+    ]),
+  });
+
+  assert.equal(result.filledCount, 1);
+  assert.equal(result.assignments.get("vsav-nuit")?.id, "agent-alternative");
+});
