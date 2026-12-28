@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getNightVsavPenalty, getSameDateVsavPenalty } from "./assignment-history.ts";
+import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav } from "./assignment-history.ts";
 
 test("la pénalité VSAV nuit augmente avec le nombre de VSAV nuit déjà effectués", () => {
   assert.equal(getNightVsavPenalty({ shift: "nuit", family: "VSAV", grade: "caporal", previousNightVsavCount: 0 }), 0);
@@ -25,4 +25,15 @@ test("le doublon VSAV du même jour pénalise uniquement les agents 24 h", () =>
 test("le doublon de famille hors VSAV ou sans affectation sur l'autre service n'est pas pénalisé", () => {
   assert.equal(getSameDateVsavPenalty({ regime: "24h", family: "FPT", hasSameDateOtherShiftVsav: true }), 0);
   assert.equal(getSameDateVsavPenalty({ regime: "24h", family: "VSAV", hasSameDateOtherShiftVsav: false }), 0);
+});
+
+
+test("la détection du VSAV sur l'autre service fonctionne aussi avec une feuille brouillon", () => {
+  const otherShiftAssignments = [
+    { agentId: "agent-24h", family: "VSAV" },
+    { agentId: "agent-epc", family: "EPC" },
+  ];
+  assert.equal(hasSameDateOtherShiftVsav(otherShiftAssignments, "agent-24h"), true);
+  assert.equal(hasSameDateOtherShiftVsav(otherShiftAssignments, "agent-epc"), false);
+  assert.equal(hasSameDateOtherShiftVsav(otherShiftAssignments, "agent-absent"), false);
 });
