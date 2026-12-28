@@ -20,6 +20,7 @@ export type OptimizerResult = {
   visitedNodes: number;
   filledCount: number;
   score: number;
+  searchLimitReached: boolean;
 };
 
 type OptimizerOptions = {
@@ -51,6 +52,7 @@ export function optimizeAssignments({
   let bestFilled = -1;
   let bestScore = Number.POSITIVE_INFINITY;
   let visitedNodes = 0;
+  let searchLimitReached = false;
 
   function objectiveCost(candidate: OptimizerCandidate, post: OptimizerPost) {
     const target = objectiveTargets.get(objectiveKey(candidate.grade, post.family));
@@ -67,7 +69,10 @@ export function optimizeAssignments({
   }
 
   function search(index: number, score: number) {
-    if (visitedNodes >= maxNodes) return;
+    if (visitedNodes >= maxNodes) {
+      searchLimitReached = true;
+      return;
+    }
     visitedNodes += 1;
     if (chosen.size + (ordered.length - index) < bestFilled) return;
     if (index >= ordered.length) {
@@ -101,5 +106,5 @@ export function optimizeAssignments({
   }
 
   search(0, 0);
-  return { assignments: best, visitedNodes, filledCount: bestFilled, score: bestScore };
+  return { assignments: best, visitedNodes, filledCount: bestFilled, score: bestScore, searchLimitReached };
 }
