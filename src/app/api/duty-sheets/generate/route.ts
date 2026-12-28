@@ -130,6 +130,7 @@ export async function POST(request: Request) {
     const posts: Post[] = templates.map(t => ({ ...t }));
     const postKey = (item: { vehicle: string; functionName: string; family: string; competencyCode: string }) =>
       [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
+    const templateByKey = new Map(templates.map(template => [postKey(template), template]));
     const plan = createRegenerationPlan(
       existing.map(item => ({
         id: item.id,
