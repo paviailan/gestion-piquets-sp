@@ -4,7 +4,7 @@ import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import { parseDutySheetCsv } from "@/lib/parse-duty-sheet-csv";
+import { normalizeDutySheetValue, parseDutySheetCsv } from "@/lib/parse-duty-sheet-csv";
 import { ArrowLeft, CalendarDays, CheckCircle2, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Users, XCircle } from "lucide-react";
 
 type Agent = { id: string; matricule: string | null; firstName: string; lastName: string; grade: string; regime: "12h" | "24h"; active: boolean };
@@ -52,8 +52,8 @@ export default function DutySheetImportPage() {
   const canSave = rows.length > 0 && unmatchedCount === 0 && duplicateIds.length === 0 && !saving;
 
   function findAgent(value: string) {
-    const key = normalize(value);
-    return agents.find(agent => normalize(agent.matricule || "") === key || normalize(agent.firstName + agent.lastName) === key || normalize(agent.lastName + agent.firstName) === key);
+    const key = normalizeDutySheetValue(value);
+    return agents.find(agent => normalizeDutySheetValue(agent.matricule || "") === key || normalizeDutySheetValue(agent.firstName + agent.lastName) === key || normalizeDutySheetValue(agent.lastName + agent.firstName) === key);
   }
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
