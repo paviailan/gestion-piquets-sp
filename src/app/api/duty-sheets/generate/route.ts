@@ -7,6 +7,7 @@ import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
 import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav } from "@/lib/assignment-history";
+import { aggregateAnnualObjectiveCounts, annualObjectiveKey } from "@/lib/annual-objectives";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,16 +89,11 @@ export async function POST(request: Request) {
       .innerJoin(agents, eq(agents.id, assignments.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
       .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")));
-    const objectiveKey = (grade: string, family: string) => [grade, family].join("|");
-    const gradePresenceCounts = new Map<string, number>();
-    for (const row of annualPresence) {
-      const key = row.grade;
-      gradePresenceCounts.set(key, (gradePresenceCounts.get(key) || 0) + 1);
-    }
-    for (const agent of present) {
-      const key = agent.grade;
-      gradePresenceCounts.set(key, (gradePresenceCounts.get(key) || 0) + 1);
-    }
+    const objectiveKey = annualObjectiveKey;
+    const { presenceCounts: gradePresenceCounts, assignmentCounts: objectiveProgress } = aggregateAnnualObjectiveCounts(
+      [...annualPresence, ...present.map(agent => ({ grade: agent.grade }))],
+      annualAssignments,
+    );
     const objectiveTargets = new Map<string, number>();
     for (const objective of objectiveRows) {
       const key = objectiveKey(objective.grade!, objective.family!);
@@ -105,13 +101,6 @@ export async function POST(request: Request) {
       const target = objective.mode === "count" ? (objective.targetCount || 0) : Math.round(denominator * (objective.targetPercent || 0) / 100);
       objectiveTargets.set(key, target);
     }
-    const objectiveProgress = new Map<string, number>();
-    for (const row of annualAssignments) {
-      const key = objectiveKey(row.grade, row.family);
-      objectiveProgress.set(key, (objectiveProgress.get(key) || 0) + 1);
-    }
-    // The other shift may still be a draft: its existing assignments must already
-    // be considered when avoiding a second VSAV for a 24h agent on the same date.
     const sameDateOtherShiftRows = await db.select({
       agentId: assignments.agentId, family: assignments.family
     }).from(assignments).innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
