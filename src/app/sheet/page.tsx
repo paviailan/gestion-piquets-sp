@@ -4,6 +4,7 @@ import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { parseDutySheetCsv } from "@/lib/parse-duty-sheet-csv";
 import { ArrowLeft, CalendarDays, CheckCircle2, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Users, XCircle } from "lucide-react";
 
 type Agent = { id: string; matricule: string | null; firstName: string; lastName: string; grade: string; regime: "12h" | "24h"; active: boolean };
@@ -15,43 +16,6 @@ const gradeLabels: Record<string, string> = {
   sergent_chef: "Sergent-chef", adjudant: "Adjudant", adjudant_chef: "Adjudant-chef",
   lieutenant: "Lieutenant", capitaine: "Capitaine", commandant: "Commandant", autre: "Autre"
 };
-
-function normalize(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-function parseCsv(content: string): string[] {
-  const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  if (!lines.length) return [];
-  const first = lines[0];
-  const delimiter = [ ";", ",", "\t" ].sort((a, b) => first.split(b).length - first.split(a).length)[0];
-  const parsed = lines.map(line => {
-    const cells: string[] = [];
-    let value = "", quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"' && line[i + 1] === '"' && quoted) { value += '"'; i++; }
-      else if (char === '"') quoted = !quoted;
-      else if (char === delimiter && !quoted) { cells.push(value.trim()); value = ""; }
-      else value += char;
-    }
-    cells.push(value.trim());
-    return cells;
-  });
-  const header = parsed[0].map(normalize);
-  const nameIndex = header.findIndex(value => ["agent", "nomprenom", "prenomnom", "identite", "fullname"].includes(value));
-  const lastNameIndex = header.findIndex(value => ["nom", "lastname"].includes(value));
-  const firstNameIndex = header.findIndex(value => ["prenom", "firstname"].includes(value));
-  const matriculeIndex = header.findIndex(value => ["matricule", "numero", "id"].includes(value));
-  const hasHeader = nameIndex >= 0 || matriculeIndex >= 0 || lastNameIndex >= 0 || firstNameIndex >= 0;
-  const start = hasHeader ? 1 : 0;
-  return parsed.slice(start).map(cells => {
-    if (hasHeader && matriculeIndex >= 0 && cells[matriculeIndex]) return cells[matriculeIndex];
-    if (hasHeader && nameIndex >= 0) return cells[nameIndex] || "";
-    if (hasHeader && (lastNameIndex >= 0 || firstNameIndex >= 0)) return [cells[firstNameIndex] || "", cells[lastNameIndex] || ""].filter(Boolean).join(" ");
-    return cells.filter(Boolean).join(" ").trim();
-  }).filter(Boolean);
-}
 
 export default function DutySheetImportPage() {
   const router = useRouter();
@@ -99,7 +63,7 @@ export default function DutySheetImportPage() {
     try {
       if (!file.name.toLowerCase().endsWith(".csv")) throw new Error("Pour cette première version, importe un fichier CSV. Tu peux exporter ta feuille Excel au format CSV depuis Excel.");
       const content = await file.text();
-      const names = parseCsv(content);
+      const names = parseDutySheetCsv(content);
       if (!names.length) throw new Error("Aucun agent détecté. Vérifie le contenu du CSV.");
       const mapped = names.map((source, index) => ({ source, line: index + 1, agentId: findAgent(source)?.id || "" }));
       setRows(mapped);
