@@ -40,19 +40,6 @@ export function validateDutySheetAssignments(input: {
   const { templates, assignments, presentAgentIds, qualifications } = input;
   if (!templates.length) return { issue: "no_templates", missingPosts: [] };
 
-  const assignmentCounts = new Map<string, number>();
-  for (const assignment of assignments) {
-    const key = postKey(assignment);
-    assignmentCounts.set(key, (assignmentCounts.get(key) || 0) + 1);
-  }
-  const missing = templates.filter(template => !assignmentCounts.has(postKey(template)));
-  if (missing.length) {
-    return {
-      issue: "missing_posts",
-      missingPosts: missing.map(post => post.vehicle + " · " + post.functionName),
-    };
-  }
-
   if (assignments.some(row => !presentAgentIds.has(row.agentId) || !row.active)) {
     return { issue: "agent_not_present_or_inactive", missingPosts: [] };
   }
@@ -75,12 +62,24 @@ export function validateDutySheetAssignments(input: {
     return { issue: "invalid_qualification", missingPosts: [] };
   }
 
+  const assignmentCounts = new Map<string, number>();
+  for (const assignment of assignments) {
+    const key = postKey(assignment);
+    assignmentCounts.set(key, (assignmentCounts.get(key) || 0) + 1);
+  }
+  const missing = templates.filter(template => !assignmentCounts.has(postKey(template)));
+  if (missing.length) {
+    return {
+      issue: "missing_posts",
+      missingPosts: missing.map(post => post.vehicle + " · " + post.functionName),
+    };
+  }
+
   if (
     assignments.length !== templates.length ||
     new Set(assignments.map(postKey)).size !== assignments.length
   ) {
     return { issue: "post_count_mismatch", missingPosts: [] };
   }
-
   return { issue: null, missingPosts: [] };
 }
