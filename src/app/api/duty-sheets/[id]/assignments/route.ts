@@ -70,7 +70,8 @@ export async function PATCH(request: Request, context: Context) {
   else if (changedLock && updates.locked === false) updates.manual = false;
   if (changedAgent || changedLock) {
     await db.update(assignments).set(updates).where(eq(assignments.id, current.id));
-    await db.insert(assignmentAudits).values({
+    try {
+      await db.insert(assignmentAudits).values({
         dutySheetId: id,
         assignmentId: current.id,
         actorUserId: session.user.id,
@@ -81,6 +82,20 @@ export async function PATCH(request: Request, context: Context) {
         previousLocked: changedLock ? current.locked : null,
         newLocked: changedLock ? updates.locked! : null
       });
+    } catch (auditError) {
+      // Keep the assignment and its audit trail consistent if the audit write fails.
+      try {
+        await db.update(assignments).set({
+          agentId: current.agentId,
+          manual: current.manual,
+          locked: current.locked,
+        }).where(eq(assignments.id, current.id));
+      } catch (rollbackError) {
+        console.error("Assignment audit failed and rollback also failed:", rollbackError);
+        throw new Error("L’historique de modification et le retour arrière ont échoué. Vérifiez cette affectation.");
+      }
+      throw auditError;
+    }
   }
   return NextResponse.json({ data: { id: current.id, ...updates } });
 }
