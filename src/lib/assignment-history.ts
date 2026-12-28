@@ -31,3 +31,14 @@ export type SameDateOtherShiftAssignment = {
 export function hasSameDateOtherShiftVsav(assignments: SameDateOtherShiftAssignment[], agentId: string): boolean {
   return assignments.some((assignment) => assignment.agentId === agentId && assignment.family === "VSAV");
 }
+
+
+export type HistoricalAssignmentFamily = {
+  shift: "jour" | "nuit";
+  family: string;
+};
+
+/** Counts all historical night VSAV assignments, independently of year or function. */
+export function countNightVsavAssignments(history: HistoricalAssignmentFamily[]): number {
+  return history.filter((row) => row.shift === "nuit" && row.family === "VSAV").length;
+}
