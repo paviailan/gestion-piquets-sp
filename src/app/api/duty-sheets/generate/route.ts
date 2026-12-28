@@ -6,7 +6,7 @@ import { agents, agentCompetencies, annualTargets, assignments, competencies, du
 import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
-import { getNightVsavPenalty, getSameDateVsavPenalty } from "@/lib/assignment-history";
+import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav } from "@/lib/assignment-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -110,7 +110,18 @@ export async function POST(request: Request) {
       const key = objectiveKey(row.grade, row.family);
       objectiveProgress.set(key, (objectiveProgress.get(key) || 0) + 1);
     }
-    const sameDateOtherShift = historical.filter(h => h.serviceDate === sheet.serviceDate && h.shift !== sheet.shift);
+    // The other shift may still be a draft: its existing assignments must already
+    // be considered when avoiding a second VSAV for a 24h agent on the same date.
+    const sameDateOtherShiftRows = await db.select({
+      agentId: assignments.agentId, family: assignments.family
+    }).from(assignments).innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
+      .where(and(
+        inArray(assignments.agentId, presentIds),
+        ne(dutySheets.id, sheet.id),
+        eq(dutySheets.serviceDate, sheet.serviceDate),
+        ne(dutySheets.shift, sheet.shift),
+        inArray(dutySheets.status, ["draft", "validated"]),
+      ));
     const historyByAgent = new Map<string, typeof historical>();
     const lastFamiliesByAgent = new Map<string, Set<string>>();
     for (const h of historical) {
@@ -178,9 +189,9 @@ export async function POST(request: Request) {
         const lastFamilies = lastFamiliesByAgent.get(agent.id) || new Set<string>();
         const sameRoleCount = history.filter(h => h.family === post.family && h.functionName === post.functionName).length;
         const nightVsavCount = history.filter(h => h.shift === "nuit" && h.family === "VSAV").length;
-        const hasSameDateOtherShiftVsav = sameDateOtherShift.some(h => h.agentId === agent.id && h.family === "VSAV");
+        const hasOtherShiftVsav = hasSameDateOtherShiftVsav(sameDateOtherShiftRows, agent.id);
         const sameDayVsavPenalty = getSameDateVsavPenalty({
-          regime: agent.regime, family: post.family, hasSameDateOtherShiftVsav,
+          regime: agent.regime, family: post.family, hasSameDateOtherShiftVsav: hasOtherShiftVsav,
         });
         const nightVsavPenalty = getNightVsavPenalty({
           shift: sheet.shift, family: post.family, grade: agent.grade, previousNightVsavCount: nightVsavCount,
