@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { agents, agentCompetencies, assignments, competencies, dutySheetAgents, dutySheets, postTemplates } from "@/db/schema";
 import { isAdministrator } from "@/lib/authorization";
+import { validateDutySheetAssignments } from "@/lib/duty-sheet-validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,8 +26,6 @@ export async function POST(_request: Request, context: Context) {
       .innerJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
       .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true), eq(competencies.active, true)));
 
-    if (!templates.length) return NextResponse.json({ error: "Validation impossible : aucun poste actif n’est configuré pour cette garde." }, { status: 409 });
-
     const present = await db.select({ agentId: dutySheetAgents.agentId })
       .from(dutySheetAgents).where(eq(dutySheetAgents.dutySheetId, id));
     const presentIds = new Set(present.map(item => item.agentId));
@@ -39,41 +38,33 @@ export async function POST(_request: Request, context: Context) {
     }).from(assignments).innerJoin(agents, eq(agents.id, assignments.agentId))
       .where(eq(assignments.dutySheetId, id));
 
-    const missing = templates.filter(post => !rows.some(row =>
-      row.vehicle === post.vehicle && row.family === post.family &&
-      row.functionName === post.functionName && row.competencyCode === post.competencyCode
-    ));
-    if (missing.length) {
-      return NextResponse.json({
-        error: "Validation impossible : " + missing.length + " poste(s) ne sont pas pourvus.",
-        missing: missing.map(post => post.vehicle + " · " + post.functionName)
-      }, { status: 409 });
-    }
-    const duplicateAgents = rows.filter(row => !presentIds.has(row.agentId) || !row.active);
-    if (duplicateAgents.length) return NextResponse.json({ error: "Validation impossible : une affectation concerne un agent absent ou archivé." }, { status: 409 });
-    if (new Set(rows.map(row => row.agentId)).size !== rows.length) {
-      return NextResponse.json({ error: "Validation impossible : un agent est affecté à plusieurs postes." }, { status: 409 });
-    }
-
     const qualifications = await db.select({
       agentId: agentCompetencies.agentId, code: competencies.code,
       requiresChiefGrade: competencies.requiresChiefGrade
     }).from(agentCompetencies)
       .innerJoin(competencies, eq(competencies.id, agentCompetencies.competencyId))
       .where(eq(competencies.active, true));
-    const chiefGrades = new Set(["sergent", "sergent_chef", "adjudant", "adjudant_chef"]);
-    const invalidQualification = rows.some(row => !qualifications.some(q =>
-      q.agentId === row.agentId && q.code === row.competencyCode &&
-      (!q.requiresChiefGrade || chiefGrades.has(row.grade))
-    ));
-    if (invalidQualification) return NextResponse.json({ error: "Validation impossible : une affectation ne respecte pas la qualification ou le grade requis." }, { status: 409 });
 
-    const templateKeys = new Set(templates.map(post => [post.vehicle, post.family, post.functionName, post.competencyCode].join("|")));
-    const rowKeys = rows.map(row => [row.vehicle, row.family, row.functionName, row.competencyCode].join("|"));
-    const invalid = rows.some(row => !templateKeys.has([row.vehicle, row.family, row.functionName, row.competencyCode].join("|")));
-    if (invalid) return NextResponse.json({ error: "Validation impossible : une affectation ne correspond plus à la configuration actuelle des postes." }, { status: 409 });
-    if (rows.length !== templates.length || new Set(rowKeys).size !== rows.length) {
-      return NextResponse.json({ error: "Validation impossible : un poste est affecté plusieurs fois ou le nombre d’affectations ne correspond pas à la feuille." }, { status: 409 });
+    const validation = validateDutySheetAssignments({
+      templates,
+      assignments: rows,
+      presentAgentIds: presentIds,
+      qualifications,
+    });
+    if (validation.issue) {
+      const messages = {
+        no_templates: "Validation impossible : aucun poste actif n’est configuré pour cette garde.",
+        missing_posts: "Validation impossible : " + validation.missingPosts.length + " poste(s) ne sont pas pourvus.",
+        agent_not_present_or_inactive: "Validation impossible : une affectation concerne un agent absent ou archivé.",
+        duplicate_agent: "Validation impossible : un agent est affecté à plusieurs postes.",
+        invalid_qualification: "Validation impossible : une affectation ne respecte pas la qualification ou le grade requis.",
+        invalid_post: "Validation impossible : une affectation ne correspond plus à la configuration actuelle des postes.",
+        post_count_mismatch: "Validation impossible : un poste est affecté plusieurs fois ou le nombre d’affectations ne correspond pas à la feuille.",
+      } as const;
+      return NextResponse.json({
+        error: messages[validation.issue],
+        ...(validation.missingPosts.length ? { missing: validation.missingPosts } : {}),
+      }, { status: 409 });
     }
 
     // Basculer d’abord le statut de façon conditionnelle : les API de modification
