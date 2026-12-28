@@ -32,3 +32,9 @@ test("ignore les lignes vides et les cellules vides", () => {
 test("retourne une liste vide pour un fichier vide", () => {
   assert.deepEqual(parseDutySheetCsv("  \r\n"), []);
 });
+import { normalizeDutySheetValue } from "./parse-duty-sheet-csv.ts";
+
+test("normalise les accents et les séparateurs pour rapprocher les matricules et noms", () => {
+  assert.equal(normalizeDutySheetValue("Élodie-D'Ávila"), "elodiedavila");
+  assert.equal(normalizeDutySheetValue("  MARTIN Alex "), "martinalex");
+});
