@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { agents, annualTargets, assignments, dutySheetAgents, dutySheets, targetAudit } from "@/db/schema";
 import { getCurrentSession, isAdministrator } from "@/lib/authorization";
+import { aggregateAnnualObjectiveCounts, calculateAnnualObjectiveMetrics } from "@/lib/annual-objectives";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,18 +40,17 @@ export async function GET(request: Request) {
   }).from(assignments).innerJoin(agents,eq(agents.id,assignments.agentId))
     .innerJoin(dutySheets,eq(dutySheets.id,assignments.dutySheetId))
     .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end),eq(dutySheets.status,"validated")));
-  const presenceCounts = new Map<string,number>();
-  for(const row of presenceRows){const key=row.grade;presenceCounts.set(key,(presenceCounts.get(key)||0)+1);}
-  const actualCounts = new Map<string,number>();
-  for(const row of assignmentRows){const key=[row.grade,row.family].join("|");actualCounts.set(key,(actualCounts.get(key)||0)+1);}
-  const data = rows.map(row=>{
-    const presenceCount = row.grade ? (presenceCounts.get(row.grade)||0) : 0;
-    const key=[row.grade,row.family].join("|");
-    const actualCount=actualCounts.get(key)||0;
-    const calculatedTarget=row.mode==="count"?(row.targetCount||0):Math.round(presenceCount*(row.targetPercent||0)/100);
-    const actualPercent=presenceCount>0?Math.round(actualCount/presenceCount*100):0;
-    return {...row,presenceCount,actualCount,calculatedTarget,actualPercent};
-  });
+  const { presenceCounts, assignmentCounts } = aggregateAnnualObjectiveCounts(presenceRows, assignmentRows);
+  const data = rows.filter(row => row.grade && row.family).map(row => ({
+    ...row,
+    ...calculateAnnualObjectiveMetrics({
+      grade: row.grade!,
+      family: row.family!,
+      mode: row.mode,
+      targetCount: row.targetCount,
+      targetPercent: row.targetPercent,
+    }, presenceCounts, assignmentCounts),
+  }));
   return NextResponse.json({data,year,legacyObjectiveCount});
 }
 
