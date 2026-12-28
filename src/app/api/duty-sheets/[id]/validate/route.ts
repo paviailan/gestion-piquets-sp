@@ -23,8 +23,8 @@ export async function POST(_request: Request, context: Context) {
       vehicle: postTemplates.vehicle, family: postTemplates.family,
       functionName: postTemplates.functionName, competencyCode: postTemplates.competencyCode
     }).from(postTemplates)
-      .innerJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
-      .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true), eq(competencies.active, true)));
+      .leftJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
+      .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true)));
 
     const present = await db.select({ agentId: dutySheetAgents.agentId })
       .from(dutySheetAgents).where(eq(dutySheetAgents.dutySheetId, id));
