@@ -8,6 +8,7 @@ import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
 import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav } from "@/lib/assignment-history";
 import { aggregateAnnualObjectiveCounts, annualObjectiveKey } from "@/lib/annual-objectives";
+import { createRegenerationPlan } from "@/lib/assignment-regeneration";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -130,25 +131,36 @@ export async function POST(request: Request) {
       vehicle: assignments.vehicle, functionName: assignments.functionName,
       competencyCode: assignments.competencyCode, locked: assignments.locked, manual: assignments.manual
     }).from(assignments).where(eq(assignments.dutySheetId, sheet.id));
-    const protectedAssignments = existing.filter(a => a.locked || a.manual);
-    const protectedAgents = new Set<string>();
-    const protectedPostKeys = new Set<string>();
+    const posts: Post[] = templates.map(t => ({ ...t }));
+    const postKey = (item: { vehicle: string; functionName: string; family: string; competencyCode: string }) =>
+      [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
+    const plan = createRegenerationPlan(
+      existing.map(item => ({
+        id: item.id,
+        agentId: item.agentId,
+        postKey: postKey(item),
+        locked: item.locked,
+        manual: item.manual,
+      })),
+      posts.map(item => ({ ...item, postKey: postKey(item) })),
+    );
+    if (plan.conflict === "duplicate_agent") {
+      return NextResponse.json({ error: "Les affectations verrouillées contiennent un agent en doublon. Déverrouillez ou corrigez les postes concernés." }, { status: 409 });
+    }
+    if (plan.conflict === "duplicate_post") {
+      return NextResponse.json({ error: "Les affectations verrouillées contiennent un poste en doublon. Déverrouillez ou corrigez les postes concernés." }, { status: 409 });
+    }
+    const protectedAssignments = plan.protectedAssignments;
+    const protectedAgents = plan.protectedAgents;
+    const protectedPostKeys = plan.protectedPostKeys;
     for (const item of protectedAssignments) {
-      const key = [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
-      if (protectedAgents.has(item.agentId) || protectedPostKeys.has(key)) {
-        return NextResponse.json({ error: "Les affectations verrouillées contiennent un doublon. Déverrouillez ou corrigez les postes concernés." }, { status: 409 });
-      }
-      protectedAgents.add(item.agentId);
-      protectedPostKeys.add(key);
       const protectedPresentAgent = present.find(agent => agent.id === item.agentId);
-      if (protectedPresentAgent) {
-        const targetKey = objectiveKey(protectedPresentAgent.grade, item.family);
+      const original = existing.find(row => row.id === item.id);
+      if (protectedPresentAgent && original) {
+        const targetKey = objectiveKey(protectedPresentAgent.grade, original.family);
         if (objectiveTargets.has(targetKey)) objectiveProgress.set(targetKey, (objectiveProgress.get(targetKey) || 0) + 1);
       }
     }
-
-    const posts: Post[] = templates.map(t => ({ ...t }));
-    const templateByKey = new Map(posts.map(post => [[post.vehicle, post.functionName, post.family, post.competencyCode].join("|"), post]));
     const presentById = new Map(present.map(agent => [agent.id, agent]));
     const invalidProtected = protectedAssignments.filter(item => {
       const key = [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
@@ -164,7 +176,7 @@ export async function POST(request: Request) {
         invalidCount: invalidProtected.length
       }, { status: 409 });
     }
-    const postsToGenerate = posts.filter(post => !protectedPostKeys.has([post.vehicle, post.functionName, post.family, post.competencyCode].join("|")));
+    const postsToGenerate = plan.postsToGenerate;
     const candidateMap = new Map<string, Candidate[]>();
     for (const post of postsToGenerate) {
       const candidates = present.flatMap(agent => {
