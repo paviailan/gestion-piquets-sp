@@ -241,7 +241,7 @@ export async function POST(request: Request) {
 
     const missing = postsToGenerate.filter(post => !best.has(post.id)).map(post => ({ vehicle: post.vehicle, functionName: post.functionName, family: post.family, competencyCode: post.competencyCode, eligibleCount: candidateMap.get(post.id)!.length }));
     return NextResponse.json({
-      data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length + protectedAssignments.length, totalPosts: posts.length, missing, searchNodes: optimization.visitedNodes },
+      data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length + protectedAssignments.length, totalPosts: posts.length, missing, searchNodes: optimization.visitedNodes, searchLimitReached: optimization.searchLimitReached },
       warning: missing.length ? "Certains postes n’ont pas pu être pourvus avec les agents présents et leurs compétences validées." : null
     });
   } catch (error) {
