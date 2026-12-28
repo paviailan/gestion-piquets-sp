@@ -182,4 +182,16 @@ test("la limite de recherche n’est jamais dépassée", () => {
   });
 
   assert.ok(result.visitedNodes <= 2);
+  assert.equal(result.searchLimitReached, true);
+});
+
+
+test("la recherche signale quand elle a atteint sa limite", () => {
+  const result = optimizeAssignments({
+    posts: [post("poste-a")],
+    candidateMap: new Map([["poste-a", [candidate("agent-1")]]]),
+    maxNodes: 10,
+  });
+
+  assert.equal(result.searchLimitReached, false);
 });
