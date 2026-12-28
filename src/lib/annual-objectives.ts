@@ -4,7 +4,7 @@ export type AnnualAssignmentRow = { grade: string; family: string };
 export type AnnualObjectiveDefinition = {
   grade: string;
   family: string;
-  mode: "count" | "percentage";
+  mode: string;
   targetCount: number | null;
   targetPercent: number | null;
 };
