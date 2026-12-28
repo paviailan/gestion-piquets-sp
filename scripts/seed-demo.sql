@@ -46,11 +46,10 @@ inserted_agents AS (
 )
 INSERT INTO agent_competencies (agent_id, competency_id)
 SELECT a.id, c.id
-FROM agents a
+FROM inserted_agents a
 JOIN demo_agents d ON d.matricule=a.matricule
 CROSS JOIN LATERAL unnest(d.competency_codes) AS skill(code)
 JOIN competencies c ON c.code=skill.code AND c.active=true
-WHERE a.matricule LIKE 'DEMO-%'
 ON CONFLICT (agent_id, competency_id) DO NOTHING;
 
 -- Objectifs fictifs de départ : modifiables depuis l'écran Objectifs annuels.
