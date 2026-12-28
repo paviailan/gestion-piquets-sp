@@ -20,3 +20,14 @@ export type SameDateVsavPenaltyInput = {
 export function getSameDateVsavPenalty(input: SameDateVsavPenaltyInput): number {
   return input.regime === "24h" && input.family === "VSAV" && input.hasSameDateOtherShiftVsav ? 100 : 0;
 }
+
+
+export type SameDateOtherShiftAssignment = {
+  agentId: string;
+  family: string;
+};
+
+/** True when the agent already has a VSAV assignment on the other shift of this date. */
+export function hasSameDateOtherShiftVsav(assignments: SameDateOtherShiftAssignment[], agentId: string): boolean {
+  return assignments.some((assignment) => assignment.agentId === agentId && assignment.family === "VSAV");
+}
