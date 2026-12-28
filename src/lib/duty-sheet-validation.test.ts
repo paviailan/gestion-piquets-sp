@@ -67,10 +67,12 @@ test("un poste qui ne figure plus dans le modèle est refusé", () => {
 test("un doublon de poste ou un nombre incohérent est refusé", () => {
   assert.equal(validateDutySheetAssignments({
     ...base,
-    assignments: [assignments[0], { ...assignments[1], functionName: "chef", competencyCode: "VSAV_CHEF" }],
+    assignments: [assignments[0], { ...assignments[1], agentId: "a1", functionName: "chef", competencyCode: "VSAV_CHEF" }],
   }).issue, "duplicate_agent");
   assert.equal(validateDutySheetAssignments({
     ...base,
     assignments: [...assignments, { ...assignments[1], agentId: "a3", vehicle: "VSAV2" }],
+    presentAgentIds: new Set(["a1", "a2", "a3"]),
+    qualifications: [...qualifications, { agentId: "a3", code: "VSAV_COND", requiresChiefGrade: false }],
   }).issue, "invalid_post");
 });
