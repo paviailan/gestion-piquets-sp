@@ -67,7 +67,8 @@ export function optimizeAssignments({
   }
 
   function search(index: number, score: number) {
-    if (++visitedNodes > maxNodes) return;
+    if (visitedNodes >= maxNodes) return;
+    visitedNodes += 1;
     if (chosen.size + (ordered.length - index) < bestFilled) return;
     if (index >= ordered.length) {
       if (chosen.size > bestFilled || (chosen.size === bestFilled && score < bestScore)) {
