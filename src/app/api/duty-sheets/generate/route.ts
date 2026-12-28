@@ -150,14 +150,13 @@ export async function POST(request: Request) {
     if (plan.conflict === "duplicate_post") {
       return NextResponse.json({ error: "Les affectations verrouillées contiennent un poste en doublon. Déverrouillez ou corrigez les postes concernés." }, { status: 409 });
     }
-    const protectedAssignments = plan.protectedAssignments;
+    const protectedAssignments = existing.filter(item => plan.protectedAssignments.some(protectedItem => protectedItem.id === item.id));
     const protectedAgents = plan.protectedAgents;
     const protectedPostKeys = plan.protectedPostKeys;
     for (const item of protectedAssignments) {
       const protectedPresentAgent = present.find(agent => agent.id === item.agentId);
-      const original = existing.find(row => row.id === item.id);
-      if (protectedPresentAgent && original) {
-        const targetKey = objectiveKey(protectedPresentAgent.grade, original.family);
+      if (protectedPresentAgent) {
+        const targetKey = objectiveKey(protectedPresentAgent.grade, item.family);
         if (objectiveTargets.has(targetKey)) objectiveProgress.set(targetKey, (objectiveProgress.get(targetKey) || 0) + 1);
       }
     }
