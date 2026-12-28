@@ -1,4 +1,4 @@
-function normalize(value: string) {
+export function normalizeDutySheetValue(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
@@ -21,7 +21,7 @@ export function parseDutySheetCsv(content: string): string[] {
     cells.push(value.trim());
     return cells;
   });
-  const header = parsed[0].map(normalize);
+  const header = parsed[0].map(normalizeDutySheetValue);
   const nameIndex = header.findIndex(value => ["agent", "nomprenom", "prenomnom", "identite", "fullname"].includes(value));
   const lastNameIndex = header.findIndex(value => ["nom", "lastname"].includes(value));
   const firstNameIndex = header.findIndex(value => ["prenom", "firstname"].includes(value));
