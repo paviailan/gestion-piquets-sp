@@ -67,6 +67,10 @@ Dans le SQL Editor de Neon, exécuter les scripts dans cet ordre, une seule fois
 
 La migration 0005 ajoute l'index unique partiel des objectifs annuels par année, grade et famille. Vérifier son application avant de déployer le code qui s'appuie sur cette contrainte.
 
+## Recette fonctionnelle
+
+Le plan de recette détaillé (import, qualifications, rotation, 24 h, régénération, validation, audit et statistiques) est disponible dans [docs/validation-scenarios.md](docs/validation-scenarios.md). À exécuter avec des agents fictifs avant la mise en production.
+
 ## Vérifications automatisées
 
 ```bash
