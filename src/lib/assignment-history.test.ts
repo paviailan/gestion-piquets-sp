@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav } from "./assignment-history.ts";
+import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments } from "./assignment-history.ts";
 
 test("la pénalité VSAV nuit augmente avec le nombre de VSAV nuit déjà effectués", () => {
   assert.equal(getNightVsavPenalty({ shift: "nuit", family: "VSAV", grade: "caporal", previousNightVsavCount: 0 }), 0);
@@ -36,4 +36,16 @@ test("la détection du VSAV sur l'autre service fonctionne aussi avec une feuill
   assert.equal(hasSameDateOtherShiftVsav(otherShiftAssignments, "agent-24h"), true);
   assert.equal(hasSameDateOtherShiftVsav(otherShiftAssignments, "agent-epc"), false);
   assert.equal(hasSameDateOtherShiftVsav(otherShiftAssignments, "agent-absent"), false);
+});
+
+
+test("le compteur historique additionne les VSAV de nuit sur toutes les périodes et fonctions", () => {
+  const history = [
+    { shift: "nuit" as const, family: "VSAV" },
+    { shift: "nuit" as const, family: "VSAV" },
+    { shift: "jour" as const, family: "VSAV" },
+    { shift: "nuit" as const, family: "EPC" },
+    { shift: "jour" as const, family: "FPT" },
+  ];
+  assert.equal(countNightVsavAssignments(history), 2);
 });
