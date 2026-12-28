@@ -80,7 +80,22 @@ export async function PUT(request: Request, context: Context) {
     return NextResponse.json({ error: "Un agent que vous retirez est encore affecté à un piquet. Modifiez ou supprimez d’abord son affectation." }, { status: 409 });
   }
 
+  const previousPresence = await db.select().from(dutySheetAgents)
+    .where(eq(dutySheetAgents.dutySheetId, id));
   await db.delete(dutySheetAgents).where(eq(dutySheetAgents.dutySheetId, id));
-  if (agentIds.length) await db.insert(dutySheetAgents).values(agentIds.map(agentId => ({ dutySheetId: id, agentId })));
+  try {
+    if (agentIds.length) await db.insert(dutySheetAgents).values(agentIds.map(agentId => ({ dutySheetId: id, agentId })));
+  } catch (saveError) {
+    // Restore the previous presence list if the replacement insert fails.
+    try {
+      await db.delete(dutySheetAgents).where(eq(dutySheetAgents.dutySheetId, id));
+      if (previousPresence.length) await db.insert(dutySheetAgents).values(previousPresence);
+    } catch (restoreError) {
+      console.error("Presence update and rollback both failed:", restoreError);
+      return NextResponse.json({ error: "La modification des présents a échoué et la liste précédente n’a pas pu être restaurée. Vérifiez cette feuille." }, { status: 500 });
+    }
+    console.error("Presence update failed; previous list restored:", saveError);
+    return NextResponse.json({ error: "La liste des présents n’a pas pu être modifiée. La liste précédente a été restaurée." }, { status: 500 });
+  }
   return NextResponse.json({ data: { id, presentCount: agentIds.length } });
 }
