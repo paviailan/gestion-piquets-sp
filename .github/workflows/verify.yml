@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/statistiques-exports
+      - demo/mode-test
   pull_request:
     branches:
       - main
