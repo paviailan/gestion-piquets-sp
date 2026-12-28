@@ -126,11 +126,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const existing = await db.select({
-      id: assignments.id, agentId: assignments.agentId, family: assignments.family,
-      vehicle: assignments.vehicle, functionName: assignments.functionName,
-      competencyCode: assignments.competencyCode, locked: assignments.locked, manual: assignments.manual
-    }).from(assignments).where(eq(assignments.dutySheetId, sheet.id));
+    const existing = await db.select().from(assignments).where(eq(assignments.dutySheetId, sheet.id));
     const posts: Post[] = templates.map(t => ({ ...t }));
     const postKey = (item: { vehicle: string; functionName: string; family: string; competencyCode: string }) =>
       [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
@@ -221,9 +217,26 @@ export async function POST(request: Request) {
         locked: false, manual: false, dutySheetId: sheet.id
       }] : [];
     });
-    const generatedIds = existing.filter(item => !item.locked && !item.manual).map(item => item.id);
+    const previousGenerated = plan.generatedAssignments.length
+      ? existing.filter(item => plan.generatedAssignments.some(previous => previous.id === item.id))
+      : [];
+    const generatedIds = previousGenerated.map(item => item.id);
     if (generatedIds.length) await db.delete(assignments).where(inArray(assignments.id, generatedIds));
-    if (assignmentsToSave.length) await db.insert(assignments).values(assignmentsToSave);
+    try {
+      if (assignmentsToSave.length) await db.insert(assignments).values(assignmentsToSave);
+    } catch (saveError) {
+      // Neon HTTP requests are separate operations. If the replacement insert fails,
+      // restore the previous generated rows so the draft is not left half-empty.
+      if (previousGenerated.length) {
+        try {
+          await db.insert(assignments).values(previousGenerated);
+        } catch (restoreError) {
+          console.error("Could not restore previous generated assignments:", restoreError);
+          throw new Error("La nouvelle génération a échoué et la restauration des anciennes affectations a également échoué.");
+        }
+      }
+      throw saveError;
+    }
 
     const missing = postsToGenerate.filter(post => !best.has(post.id)).map(post => ({ vehicle: post.vehicle, functionName: post.functionName, family: post.family, competencyCode: post.competencyCode, eligibleCount: candidateMap.get(post.id)!.length }));
     return NextResponse.json({
