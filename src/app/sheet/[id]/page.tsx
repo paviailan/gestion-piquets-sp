@@ -44,7 +44,7 @@ export default function ManageDutySheetPage(){
  }
  async function generate(){
   if(!sheet)return;setGenerating(true);setError("");setMessage("");
-  try{const r=await fetch("/api/duty-sheets/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dutySheetId:id})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Génération impossible.");await refresh();setDiagnostics(null);const notices=[j.warning,j.data.searchLimitReached?"La limite de recherche a été atteinte : cette répartition est la meilleure trouvée dans le temps imparti, sans garantie qu’elle soit la meilleure possible.":null].filter(Boolean);setMessage((notices.length?notices.join(" ")+" ":"Répartition générée : ")+j.data.assignedCount+" poste(s) pourvu(s) sur "+j.data.totalPosts+".");}
+  try{const r=await fetch("/api/duty-sheets/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dutySheetId:id})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Génération impossible.");await refresh();setDiagnostics(null);const notices=[j.warning,j.data.searchLimitReached?"La limite de recherche a été atteinte : cette répartition est la meilleure trouvée dans la limite de calcul configurée, sans garantie qu’elle soit la meilleure possible.":null].filter(Boolean);setMessage((notices.length?notices.join(" ")+" ":"Répartition générée : ")+j.data.assignedCount+" poste(s) pourvu(s) sur "+j.data.totalPosts+".");}
   catch(e){setError(e instanceof Error?e.message:"Génération impossible.");}finally{setGenerating(false);}
  }
  async function save(){
