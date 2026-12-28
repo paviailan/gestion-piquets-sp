@@ -168,3 +168,18 @@ test("la pénalité 24 h reste secondaire par rapport au remplissage des postes"
   assert.equal(result.filledCount, 1);
   assert.equal(result.assignments.get("vsav-nuit")?.id, "agent-alternative");
 });
+
+
+test("la limite de recherche n’est jamais dépassée", () => {
+  const result = optimizeAssignments({
+    posts: [post("poste-a"), post("poste-b"), post("poste-c")],
+    candidateMap: new Map([
+      ["poste-a", [candidate("agent-1"), candidate("agent-2")]],
+      ["poste-b", [candidate("agent-1"), candidate("agent-2")]],
+      ["poste-c", [candidate("agent-3")]],
+    ]),
+    maxNodes: 2,
+  });
+
+  assert.ok(result.visitedNodes <= 2);
+});
