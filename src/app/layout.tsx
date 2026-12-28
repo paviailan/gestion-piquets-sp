@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import DemoModeBanner from "@/components/demo-mode-banner";
 
 export const metadata: Metadata = {
   title: "Piquets SP — Gestion des affectations",
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body><DemoModeBanner />{children}</body>
     </html>
   );
 }
