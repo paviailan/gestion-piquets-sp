@@ -6,7 +6,7 @@ import { agents, agentCompetencies, annualTargets, assignments, competencies, du
 import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
-import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav } from "@/lib/assignment-history";
+import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments } from "@/lib/assignment-history";
 import { aggregateAnnualObjectiveCounts, annualObjectiveKey } from "@/lib/annual-objectives";
 import { createRegenerationPlan } from "@/lib/assignment-regeneration";
 
@@ -184,7 +184,7 @@ export async function POST(request: Request) {
         const history = historyByAgent.get(agent.id) || [];
         const lastFamilies = lastFamiliesByAgent.get(agent.id) || new Set<string>();
         const sameRoleCount = history.filter(h => h.family === post.family && h.functionName === post.functionName).length;
-        const nightVsavCount = history.filter(h => h.shift === "nuit" && h.family === "VSAV").length;
+        const nightVsavCount = countNightVsavAssignments(history);
         const hasOtherShiftVsav = hasSameDateOtherShiftVsav(sameDateOtherShiftRows, agent.id);
         const sameDayVsavPenalty = getSameDateVsavPenalty({
           regime: agent.regime, family: post.family, hasSameDateOtherShiftVsav: hasOtherShiftVsav,
