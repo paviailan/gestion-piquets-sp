@@ -38,3 +38,8 @@ test("normalise les accents et les séparateurs pour rapprocher les matricules e
   assert.equal(normalizeDutySheetValue("Élodie-D'Ávila"), "elodiedavila");
   assert.equal(normalizeDutySheetValue("  MARTIN Alex "), "martinalex");
 });
+
+test("reconnaît les intitulés français Nom complet et Prénom et Nom", () => {
+  assert.deepEqual(parseDutySheetCsv("Nom complet\nAlex Martin"), ["Alex Martin"]);
+  assert.deepEqual(parseDutySheetCsv("Prénom et Nom\nCamille Durand"), ["Camille Durand"]);
+});
