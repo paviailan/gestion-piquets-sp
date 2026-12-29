@@ -9,6 +9,9 @@ DECLARE
   post_count integer;
   target_count integer;
   sheet_count integer;
+  agents_without_competencies integer;
+  restricted_chief_count integer;
+  inactive_mappings integer;
 BEGIN
   SELECT count(*) INTO agent_count FROM agents WHERE matricule LIKE 'DEMO-%';
   IF agent_count <> 30 THEN
@@ -34,6 +37,37 @@ BEGIN
     RAISE EXCEPTION 'Affectations de compétences suspectes : seulement % liens trouvés.', mapping_count;
   END IF;
 
+  SELECT count(*) INTO agents_without_competencies
+  FROM agents a
+  WHERE a.matricule LIKE 'DEMO-%'
+    AND NOT EXISTS (
+      SELECT 1 FROM agent_competencies ac
+      JOIN competencies c ON c.id = ac.competency_id AND c.active = true
+      WHERE ac.agent_id = a.id
+    );
+  IF agents_without_competencies <> 0 THEN
+    RAISE EXCEPTION '% agents DEMO sans aucune compétence active.', agents_without_competencies;
+  END IF;
+
+  SELECT count(*) INTO inactive_mappings
+  FROM agent_competencies ac
+  JOIN agents a ON a.id = ac.agent_id
+  JOIN competencies c ON c.id = ac.competency_id
+  WHERE a.matricule LIKE 'DEMO-%' AND c.active = false;
+  IF inactive_mappings <> 0 THEN
+    RAISE EXCEPTION '% liens DEMO pointent vers des compétences inactives.', inactive_mappings;
+  END IF;
+
+  SELECT count(*) INTO restricted_chief_count
+  FROM agent_competencies ac
+  JOIN agents a ON a.id = ac.agent_id
+  JOIN competencies c ON c.id = ac.competency_id
+  WHERE a.matricule BETWEEN 'DEMO-009' AND 'DEMO-020'
+    AND c.code IN ('VSAV_CHEF','FPT_CHEF','EPC_CHEF');
+  IF restricted_chief_count <> 0 THEN
+    RAISE EXCEPTION 'Le scénario sans chef est invalide : % compétences chef attribuées aux DEMO-009 à DEMO-020.', restricted_chief_count;
+  END IF;
+
   SELECT count(*) INTO post_count FROM post_templates WHERE active = true;
   IF post_count <> 22 THEN
     RAISE EXCEPTION 'Modèles de postes incomplets : % postes actifs trouvés, 22 attendus.', post_count;
@@ -51,5 +85,5 @@ BEGIN
     RAISE EXCEPTION 'La base contient déjà % feuilles de garde. Vérifier qu’il s’agit bien de la base de test avant de continuer.', sheet_count;
   END IF;
 
-  RAISE NOTICE 'OK : 30 agents, 10 compétences, % liens de compétences, 22 postes, % objectifs. Base sans feuille de garde.', mapping_count, target_count;
+  RAISE NOTICE 'OK : 30 agents, 10 compétences, % liens, aucun agent sans compétence, aucun chef dans le scénario restreint, 22 postes, % objectifs. Base vierge.', mapping_count, target_count;
 END $$;
