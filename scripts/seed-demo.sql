@@ -2,6 +2,10 @@
 -- À exécuter après les migrations 0001 à 0005.
 -- Ne jamais exécuter sur la base de production.
 -- Réexécutable : les matricules DEMO-* sont les clés d'identification.
+-- Les compétences de démonstration sont réalignées à chaque exécution.
+
+DELETE FROM agent_competencies
+WHERE agent_id IN (SELECT id FROM agents WHERE matricule LIKE 'DEMO-%');
 
 WITH demo_agents(matricule, first_name, last_name, grade, regime, competency_codes) AS (
   VALUES
