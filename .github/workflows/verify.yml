@@ -27,6 +27,8 @@ jobs:
         run: npm install
       - name: Tester le moteur d’affectation
         run: npm test
+      - name: Vérifier la cohérence des fichiers de démonstration
+        run: npm run test:demo-fixtures
       - name: Vérifier TypeScript
         run: npx tsc --noEmit
       - name: Vérifier ESLint
