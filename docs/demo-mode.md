@@ -10,7 +10,7 @@ Cet environnement sert à tester l'application avec un effectif fictif. Il doit 
 4. Ne jamais copier la `DATABASE_URL` de production dans Preview ou dans un environnement local de test.
 5. Appliquer les migrations `0001` à `0005` dans la base dédiée.
 6. Exécuter `scripts/seed-demo.sql` dans l'éditeur SQL Neon de cette base. Le script peut être relancé : il réaligne les compétences des matricules `DEMO-*` et met à jour les agents et objectifs de démonstration.
-7. Exécuter `scripts/verify-demo.sql`. Le script vérifie les 30 agents, les 10 compétences, les 22 postes, les objectifs et l'absence de feuilles préexistantes. Il s'arrête avec une erreur si la base ne correspond pas au scénario attendu.
+7. Exécuter `scripts/verify-demo.sql`. Le script vérifie les 30 agents, les 10 compétences actives, les liens de compétences, l'absence d'agent sans compétence active, l'absence de lien vers une compétence inactive, les 22 postes, les objectifs et l'absence de feuilles préexistantes. Il contrôle aussi que les 12 agents du scénario restreint (`DEMO-009` à `DEMO-020`) ne possèdent aucune compétence de chef. Il s'arrête avec une erreur si la base ne correspond pas au scénario attendu.
 8. Créer le compte de test avec l'adresse configurée dans `ADMIN_EMAIL`. Better Auth lui attribuera le rôle administrateur à l'inscription.
 
 ## Jeu de données
