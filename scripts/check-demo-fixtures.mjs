@@ -18,6 +18,14 @@ const restrictedIds = csvIds(restrictedCsv);
 
 assert.equal(seededAgents.length, 30, "Le seed doit contenir exactement 30 agents.");
 assert.equal(new Set(seedIds).size, 30, "Les matricules du seed doivent être uniques.");
+const allowedSkills = new Set(["VSAV_CHEF", "VSAV_CONDUCTEUR", "VSAV_EQUIPE", "FPT_CHEF", "FPT_CONDUCTEUR", "FPT_EQUIPE", "EPC_CHEF", "EPC_CONDUCTEUR", "EPC_EQUIPE", "VLPC_CONDUCTEUR"]);
+for (const agent of seededAgents) {
+  assert.ok(agent.skills.length > 0, agent.id + " doit avoir au moins une compétence.");
+  assert.equal(new Set(agent.skills).size, agent.skills.length, agent.id + " contient une compétence en doublon.");
+  for (const skill of agent.skills) {
+    assert.equal(allowedSkills.has(skill), true, "Compétence inconnue dans le seed : " + skill);
+  }
+}
 assert.deepEqual(fullIds, seedIds, "Le CSV complet doit contenir exactement les 30 agents du seed, dans le même ordre.");
 assert.equal(new Set(fullIds).size, 30, "Le CSV complet ne doit pas contenir de doublon.");
 assert.equal(restrictedIds.length, 12, "Le scénario sans chefs doit contenir exactement 12 agents.");
