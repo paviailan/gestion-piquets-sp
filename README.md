@@ -45,6 +45,17 @@ Le moteur utilise une recherche déterministe par retour arrière (backtracking)
 
 Cette recherche est bornée : elle ne garantit pas de trouver l'optimum mathématique global dans tous les cas. Les postes impossibles à pourvoir restent vacants et sont signalés ; aucune compétence n'est inventée.
 
+## Environnement de démonstration
+
+Une branche dédiée `demo/mode-test` prépare un environnement avec 30 agents fictifs, des compétences individuelles variées et des objectifs annuels de démonstration.
+
+- Guide : [docs/demo-mode.md](docs/demo-mode.md)
+- Jeu de données : [scripts/seed-demo.sql](scripts/seed-demo.sql)
+- Contrôle après initialisation : [scripts/verify-demo.sql](scripts/verify-demo.sql)
+- CSV de présents : [scripts/demo-presences.csv](scripts/demo-presences.csv)
+
+Cet environnement doit impérativement utiliser une base Neon distincte de la production et les variables Vercel Preview dédiées. La bannière de test est uniquement visuelle : elle ne remplace pas l'isolation de la base. Ne jamais exécuter le seed sur la base de production.
+
 ## Configuration locale
 
 1. Installer les dépendances : `npm install`.
