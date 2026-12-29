@@ -19,17 +19,21 @@ Cet environnement sert à tester l'application avec un effectif fictif. Il doit 
 - Grades et régimes mélangés (12 h / 24 h).
 - Compétences individuelles distinctes, avec des profils complets et des profils volontairement limités.
 - Des objectifs annuels 2027 de démonstration, modifiables dans l'application.
-- Le fichier [`scripts/demo-presences.csv`](../scripts/demo-presences.csv) peut servir à tester l'import d'une liste de présents. Il ne contient que des identités fictives et des matricules `DEMO-*`.
+- Le fichier [`scripts/demo-presences.csv`](../scripts/demo-presences.csv) contient les 30 agents et sert aux essais complets.
+- Le fichier [`scripts/demo-presences-sans-chefs.csv`](../scripts/demo-presences-sans-chefs.csv) contient 12 agents sans compétence de chef et sert à vérifier les postes impossibles à pourvoir. Il doit être importé à une autre date que le CSV complet pour éviter le doublon date/vacation.
 
-## Scénarios de test
+## Scénarios de test conseillés
 
-- Importer le CSV et vérifier la correspondance par matricule.
-- Générer une garde de jour puis une garde de nuit.
-- Vérifier les postes de chef et l'éligibilité des grades.
-- Tester les agents partiellement qualifiés et les affectations impossibles.
-- Modifier, verrouiller, déverrouiller puis régénérer des postes.
-- Valider une feuille et vérifier son historique.
-- Modifier les objectifs et comparer les statistiques après plusieurs gardes.
+1. Importer `demo-presences.csv` sur une date libre en journée. Vérifier que les 30 matricules sont rapprochés sans saisie manuelle.
+2. Générer la journée : vérifier les 13 postes, l'absence de doublon d'agent, les compétences exactes et les grades autorisés sur les postes de chef.
+3. Importer le même CSV à la même date en nuit. Vérifier les 9 postes et le traitement indépendant des deux vacations.
+4. Comparer les affectations jour/nuit des profils 24 h et vérifier que les préférences VSAV de nuit restent des préférences, jamais une dérogation aux qualifications.
+5. Importer `demo-presences-sans-chefs.csv` à une autre date. Générer : les postes de chef doivent rester non pourvus et être signalés, sans inventer de qualification.
+6. Sur une feuille brouillon complète, changer manuellement un agent, verrouiller un poste, régénérer : le poste verrouillé doit rester inchangé.
+7. Déverrouiller, modifier, puis vérifier l'audit des modifications.
+8. Valider une feuille complète. Vérifier que les feuilles validées deviennent non modifiables.
+9. Modifier les objectifs annuels et consulter les statistiques par agent et famille, en cumulant jour et nuit.
+10. Exporter le CSV des statistiques et imprimer une feuille en PDF depuis le navigateur.
 
 ## Limites
 
