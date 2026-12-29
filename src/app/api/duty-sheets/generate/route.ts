@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { agents, agentCompetencies, annualTargets, assignments, competencies, dutySheetAgents, dutySheets, familyEnum, postTemplates } from "@/db/schema";
@@ -42,10 +42,10 @@ export async function POST(request: Request) {
       id: postTemplates.id, shift: postTemplates.shift, vehicle: postTemplates.vehicle,
       family: postTemplates.family, functionName: postTemplates.functionName,
       competencyCode: postTemplates.competencyCode, sortOrder: postTemplates.sortOrder,
-      requiresChiefGrade: competencies.requiresChiefGrade
+      requiresChiefGrade: sql<boolean>`coalesce(${competencies.requiresChiefGrade}, false)`
     }).from(postTemplates)
-      .innerJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
-      .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true), eq(competencies.active, true)))
+      .leftJoin(competencies, eq(competencies.code, postTemplates.competencyCode))
+      .where(and(eq(postTemplates.shift, sheet.shift), eq(postTemplates.active, true)))
       .orderBy(asc(postTemplates.sortOrder), asc(postTemplates.vehicle));
     if (!templates.length) return NextResponse.json({ error: "Aucun poste actif n’est configuré pour cette garde." }, { status: 400 });
 
