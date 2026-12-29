@@ -12,10 +12,24 @@ DECLARE
   agents_without_competencies integer;
   restricted_chief_count integer;
   inactive_mappings integer;
+  active_agent_count integer;
+  restricted_agent_count integer;
 BEGIN
   SELECT count(*) INTO agent_count FROM agents WHERE matricule LIKE 'DEMO-%';
   IF agent_count <> 30 THEN
     RAISE EXCEPTION 'Jeu de démonstration incomplet : % agents DEMO trouvés, 30 attendus.', agent_count;
+  END IF;
+
+  SELECT count(*) INTO active_agent_count
+  FROM agents WHERE matricule LIKE 'DEMO-%' AND active = true;
+  IF active_agent_count <> 30 THEN
+    RAISE EXCEPTION 'Seulement % agents DEMO actifs sur 30 attendus.', active_agent_count;
+  END IF;
+
+  SELECT count(*) INTO restricted_agent_count
+  FROM agents WHERE matricule BETWEEN 'DEMO-009' AND 'DEMO-020';
+  IF restricted_agent_count <> 12 THEN
+    RAISE EXCEPTION 'Scénario sans chefs incomplet : % agents sur 12 attendus.', restricted_agent_count;
   END IF;
 
   SELECT count(*) INTO competency_count
@@ -85,5 +99,5 @@ BEGIN
     RAISE EXCEPTION 'La base contient déjà % feuilles de garde. Vérifier qu’il s’agit bien de la base de test avant de continuer.', sheet_count;
   END IF;
 
-  RAISE NOTICE 'OK : 30 agents, 10 compétences, % liens, aucun agent sans compétence, aucun chef dans le scénario restreint, 22 postes, % objectifs. Base vierge.', mapping_count, target_count;
+  RAISE NOTICE 'OK : 30 agents actifs, 10 compétences, % liens, aucun agent sans compétence, 12 agents sans chef, 22 postes, % objectifs. Base vierge.', mapping_count, target_count;
 END $$;
