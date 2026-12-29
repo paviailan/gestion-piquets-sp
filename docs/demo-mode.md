@@ -19,7 +19,7 @@ Cet environnement sert à tester l'application avec un effectif fictif. Il doit 
 - Grades et régimes mélangés (12 h / 24 h).
 - Compétences individuelles distinctes, avec des profils complets et des profils volontairement limités.
 - Des objectifs annuels 2027 de démonstration, modifiables dans l'application.
-- Le fichier [`demo-presences.csv`](../demo-presences.csv) peut servir à tester l'import d'une liste de présents. Il ne contient que des identités fictives et des matricules `DEMO-*`.
+- Le fichier [`scripts/demo-presences.csv`](../scripts/demo-presences.csv) peut servir à tester l'import d'une liste de présents. Il ne contient que des identités fictives et des matricules `DEMO-*`.
 
 ## Scénarios de test
 
