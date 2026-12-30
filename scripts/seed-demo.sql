@@ -3,11 +3,11 @@
 -- Ne jamais exécuter sur la base de production.
 -- Réexécutable : les matricules DEMO-* sont les clés d'identification.
 -- Garde-fou : rôle et schéma réservés à la démonstration.
-DO $ BEGIN
-  IF current_user <> 'piquets_demo_app' OR current_schema() <> 'demo' OR current_setting('search_path') <> 'demo' THEN
+DO $$ BEGIN
+  IF current_user <> 'piquets_demo_app' OR current_schema() IS DISTINCT FROM 'demo' OR current_setting('search_path') <> 'demo' THEN
     RAISE EXCEPTION 'Accès refusé : utiliser le rôle piquets_demo_app dans le schéma demo. Rôle actuel: %, schéma courant: %.', current_user, current_schema();
   END IF;
-END $;
+END $$;
 
 -- Les compétences de démonstration sont réalignées à chaque exécution.
 
