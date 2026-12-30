@@ -1,0 +1,55 @@
+name: Demo SQL integration
+on:
+  push:
+    branches: [demo/mode-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  demo-sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: neondb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d neondb"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local_ci_only
+      PGDATABASE: neondb
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create restricted role and schema
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE piquets_demo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
+          CREATE SCHEMA demo AUTHORIZATION piquets_demo_app;
+          ALTER ROLE piquets_demo_app SET search_path TO demo;
+          SQL
+      - name: Apply migrations in demo
+        run: |
+          {
+            echo 'BEGIN; SET LOCAL ROLE piquets_demo_app; SET LOCAL search_path TO demo;'
+            for migration in drizzle/000{1,2,3,4,5}_*.sql; do
+              cat "$migration"
+              echo
+            done
+            echo 'COMMIT;'
+          } | psql -v ON_ERROR_STOP=1
+      - name: Install and verify demo data twice
+        run: |
+          psql -v ON_ERROR_STOP=1 -f scripts/install-demo-data.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/install-demo-data.sql
+      - name: Check production schema is untouched
+        run: |
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" = 0
