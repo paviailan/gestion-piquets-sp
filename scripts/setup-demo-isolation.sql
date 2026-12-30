@@ -6,16 +6,20 @@
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'piquets_demo_app') THEN
-    CREATE ROLE piquets_demo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'piquets_demo_app') THEN
+    RAISE EXCEPTION 'Le rôle piquets_demo_app existe déjà. Vérifier manuellement ses privilèges avant de réutiliser ce script.';
   END IF;
+  EXECUTE 'CREATE ROLE piquets_demo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT';
 END
 $$;
 
-CREATE SCHEMA IF NOT EXISTS demo AUTHORIZATION piquets_demo_app;
-ALTER SCHEMA demo OWNER TO piquets_demo_app;
+CREATE SCHEMA demo AUTHORIZATION piquets_demo_app;
 GRANT USAGE, CREATE ON SCHEMA demo TO piquets_demo_app;
+
+-- Appliqué à chaque connexion de ce rôle, y compris via Neon HTTP.
 ALTER ROLE piquets_demo_app SET search_path TO demo;
+
+-- Retire les éventuels droits directs préexistants sur les objets de production.
 REVOKE ALL ON SCHEMA public FROM piquets_demo_app;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM piquets_demo_app;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM piquets_demo_app;
