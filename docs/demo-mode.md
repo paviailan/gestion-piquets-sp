@@ -88,6 +88,10 @@ Toujours connecté en tant que `piquets_demo_app` :
 9. Modifier les objectifs annuels et consulter les statistiques par agent et famille, en cumulant jour et nuit.
 10. Exporter le CSV des statistiques et imprimer une feuille en PDF depuis le navigateur.
 
+## Protection supplémentaire côté application
+
+Au démarrage, l'application contrôle le nom du rôle contenu dans `DATABASE_URL` : si `NEXT_PUBLIC_DEMO_MODE=true`, seul `piquets_demo_app` est accepté ; si le mode démo est désactivé, ce rôle est refusé. Une mauvaise association entre environnement Vercel et identifiants SQL bloque donc l'initialisation de la base au lieu d'exposer les données de production. Ce contrôle complète les privilèges PostgreSQL ; il ne remplace pas la configuration du `search_path` et les vérifications SQL.
+
 ## Limites
 
 La bannière est un indicateur visuel, pas le mécanisme de sécurité. L'isolation réelle repose sur le rôle PostgreSQL restreint et le schéma `demo`. Avant le premier accès Preview, contrôler les variables Vercel et vérifier la connexion SQL avec `current_user`, `current_schema()` et `current_setting('search_path')`. Ne pas considérer cet environnement comme une feuille opérationnelle réelle.
