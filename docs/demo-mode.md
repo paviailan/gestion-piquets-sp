@@ -1,17 +1,70 @@
 # Environnement de démonstration
 
-Cet environnement sert à tester l'application avec un effectif fictif. Il doit utiliser une base Neon distincte de toute base réelle.
+L'environnement de démonstration utilise **le même projet et la même base Neon que la production**, mais dans un schéma PostgreSQL séparé nommé `demo`, avec un rôle SQL dédié. Il ne partage ni les tables opérationnelles ni les comptes Better Auth de production.
 
-## Isolation obligatoire
+## Principe d'isolation
 
-1. Créer une branche/base Neon dédiée aux tests, à partir d'une base vierge.
-2. Configurer les variables Vercel **Preview** sur cette base uniquement : `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (URL de prévisualisation) et `ADMIN_EMAIL`.
-3. Définir `NEXT_PUBLIC_DEMO_MODE=true` dans l'environnement Preview. La bannière indique alors clairement que les données sont fictives.
-4. Ne jamais copier la `DATABASE_URL` de production dans Preview ou dans un environnement local de test.
-5. Appliquer les migrations `0001` à `0005` dans la base dédiée.
-6. Exécuter `scripts/seed-demo.sql` dans l'éditeur SQL Neon de cette base. Le script peut être relancé : il réaligne les compétences des matricules `DEMO-*` et met à jour les agents et objectifs de démonstration.
-7. Exécuter `scripts/verify-demo.sql`. Le script vérifie les 30 agents, les 10 compétences actives, les liens de compétences, l'absence d'agent sans compétence active, l'absence de lien vers une compétence inactive, les 22 postes, les objectifs et l'absence de feuilles préexistantes. Il contrôle aussi que les 12 agents du scénario restreint (`DEMO-009` à `DEMO-020`) ne possèdent aucune compétence de chef. Il s'arrête avec une erreur si la base ne correspond pas au scénario attendu.
-8. Créer le compte de test avec l'adresse configurée dans `ADMIN_EMAIL`. Better Auth lui attribuera le rôle administrateur à l'inscription.
+- Production continue d'utiliser son rôle et ses tables dans `public`.
+- Preview utilise le rôle `piquets_demo_app`, dont le `search_path` PostgreSQL est limité à `demo`.
+- Toutes les tables applicatives et Better Auth créées par les migrations de Preview sont donc dans `demo`.
+- Le rôle Preview n'est ni propriétaire des objets de production, ni membre du rôle de production. Il ne reçoit aucun droit direct sur les tables et séquences de `public`.
+- Le seed et le script de vérification refusent de s'exécuter si le rôle courant ou le schéma courant ne correspondent pas à l'environnement de démonstration.
+
+**Ne pas utiliser le rôle propriétaire Neon / neondb_owner dans l'application Preview.**
+
+## 1. Préparer le rôle et le schéma (une seule fois)
+
+Dans le SQL Editor Neon connecté avec le rôle propriétaire de la base, exécuter le contenu de `scripts/setup-demo-isolation.sql`.
+
+Ce script crée le rôle restreint `piquets_demo_app`, crée le schéma `demo`, lui attribue ce rôle, configure `search_path = demo` au niveau du rôle et retire les éventuels droits directs de ce rôle sur les objets de `public`.
+
+Ensuite, définir un mot de passe fort et unique pour `piquets_demo_app` depuis le SQL Editor administrateur :
+
+```sql
+ALTER ROLE piquets_demo_app WITH PASSWORD 'REMPLACER_PAR_UN_SECRET_LONG_ET_UNIQUE';
+```
+
+Ne jamais réutiliser le mot de passe de production. Ne jamais le committer dans Git.
+
+## 2. Configurer Vercel Preview
+
+Dans les variables d'environnement **Preview uniquement** :
+
+- `DATABASE_URL` : chaîne Neon poolée, mais avec l'utilisateur `piquets_demo_app` et son mot de passe.
+- `BETTER_AUTH_SECRET` : secret distinct de production.
+- `BETTER_AUTH_URL` : URL de prévisualisation Vercel.
+- `ADMIN_EMAIL` : adresse du compte administrateur de test.
+- `NEXT_PUBLIC_DEMO_MODE=true`.
+
+Ne pas modifier les variables **Production**. Ne pas utiliser la chaîne de connexion du rôle propriétaire Neon dans Preview.
+
+Le `search_path` est défini au niveau du rôle PostgreSQL, et non par un `SET search_path` envoyé dans une requête HTTP. Cela évite de dépendre d'un état de session qui ne serait pas conservé entre deux requêtes serverless.
+
+## 3. Appliquer les migrations dans le schéma demo
+
+Se connecter à Neon avec le rôle `piquets_demo_app` (et non le rôle propriétaire), puis exécuter dans l'ordre les fichiers SQL suivants depuis le SQL Editor :
+
+1. `drizzle/0001_initial_schema.sql`
+2. `drizzle/0002_better_auth.sql`
+3. `drizzle/0003_post_templates.sql`
+4. `drizzle/0004_assignment_audits.sql`
+5. `drizzle/0005_family_annual_targets.sql`
+
+Le rôle possède le schéma `demo` : les créations non qualifiées des tables, index et types se font dans ce schéma. Les objets de production dans `public` ne sont pas modifiés. Avant de poursuivre, vérifier :
+
+```sql
+SELECT current_user, current_schema(), current_setting('search_path');
+```
+
+Résultat attendu : `piquets_demo_app`, `demo`, `demo`.
+
+## 4. Charger et vérifier les données fictives
+
+Toujours connecté en tant que `piquets_demo_app` :
+
+1. Exécuter `scripts/seed-demo.sql`. Le script peut être relancé : il réaligne les compétences des matricules `DEMO-*` et met à jour les agents et objectifs de démonstration.
+2. Exécuter `scripts/verify-demo.sql`. Le script vérifie les 30 agents, les 10 compétences actives, les liens de compétences, l'absence d'agent sans compétence active, l'absence de lien vers une compétence inactive, les 22 postes, les objectifs et l'absence de feuilles préexistantes. Il contrôle aussi que les 12 agents du scénario restreint (`DEMO-009` à `DEMO-020`) ne possèdent aucune compétence de chef. Il s'arrête avec une erreur si le scénario n'est pas conforme.
+3. Créer le compte de test avec l'adresse configurée dans `ADMIN_EMAIL`. Better Auth utilisera ses tables du schéma `demo`.
 
 ## Jeu de données
 
@@ -19,8 +72,8 @@ Cet environnement sert à tester l'application avec un effectif fictif. Il doit 
 - Grades et régimes mélangés (12 h / 24 h).
 - Compétences individuelles distinctes, avec des profils complets et des profils volontairement limités.
 - Des objectifs annuels 2027 de démonstration, modifiables dans l'application.
-- Le fichier [`scripts/demo-presences.csv`](../scripts/demo-presences.csv) contient les 30 agents et sert aux essais complets.
-- Le fichier [`scripts/demo-presences-sans-chefs.csv`](../scripts/demo-presences-sans-chefs.csv) contient 12 agents sans compétence de chef et sert à vérifier les postes impossibles à pourvoir. Il doit être importé à une autre date que le CSV complet pour éviter le doublon date/vacation.
+- [`scripts/demo-presences.csv`](../scripts/demo-presences.csv) contient les 30 agents et sert aux essais complets.
+- [`scripts/demo-presences-sans-chefs.csv`](../scripts/demo-presences-sans-chefs.csv) contient 12 agents sans compétence de chef et sert à vérifier les postes impossibles à pourvoir. L'importer à une autre date que le CSV complet pour éviter le doublon date/vacation.
 
 ## Scénarios de test conseillés
 
@@ -37,4 +90,4 @@ Cet environnement sert à tester l'application avec un effectif fictif. Il doit 
 
 ## Limites
 
-La bannière est un indicateur visuel, pas un mécanisme d'isolation. La séparation réelle est assurée par la base Neon distincte et les variables d'environnement Preview. Ne jamais renseigner l'URL Neon de production dans Preview. Vérifier les variables Vercel avant le premier accès et ne pas considérer cet environnement comme une feuille opérationnelle réelle.
+La bannière est un indicateur visuel, pas le mécanisme de sécurité. L'isolation réelle repose sur le rôle PostgreSQL restreint et le schéma `demo`. Avant le premier accès Preview, contrôler les variables Vercel et vérifier la connexion SQL avec `current_user`, `current_schema()` et `current_setting('search_path')`. Ne pas considérer cet environnement comme une feuille opérationnelle réelle.
