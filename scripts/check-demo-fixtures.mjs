@@ -20,8 +20,8 @@ const restrictedIds = csvIds(restrictedCsv);
 
 assert.ok(isolationSetup.includes("ALTER ROLE piquets_demo_app SET search_path TO demo"), "Le rôle de démonstration doit être limité au schéma demo.");
 assert.ok(isolationSetup.includes("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM piquets_demo_app"), "Le rôle démo doit être privé des droits directs sur les tables public.");
-assert.ok(seed.includes("current_user") && seed.includes("current_schema()"), "Le seed doit vérifier le rôle et le schéma.");
-assert.ok(verifySql.includes("current_user") && verifySql.includes("current_schema()"), "La vérification SQL doit vérifier le rôle et le schéma.");
+assert.ok(seed.includes("current_user") && seed.includes("current_schema()") && seed.includes("search_path"), "Le seed doit vérifier le rôle, le schéma et le search_path.");
+assert.ok(verifySql.includes("current_user") && verifySql.includes("current_schema()") && verifySql.includes("search_path"), "La vérification SQL doit vérifier le rôle, le schéma et le search_path.");
 assert.equal(seededAgents.length, 30, "Le seed doit contenir exactement 30 agents.");
 assert.equal(new Set(seedIds).size, 30, "Les matricules du seed doivent être uniques.");
 const allowedSkills = new Set(["VSAV_CHEF", "VSAV_CONDUCTEUR", "VSAV_EQUIPE", "FPT_CHEF", "FPT_CONDUCTEUR", "FPT_EQUIPE", "EPC_CHEF", "EPC_CONDUCTEUR", "EPC_EQUIPE", "VLPC_CONDUCTEUR"]);

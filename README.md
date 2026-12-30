@@ -54,7 +54,7 @@ Une branche dédiée `demo/mode-test` prépare un environnement avec 30 agents f
 - Contrôle après initialisation : [scripts/verify-demo.sql](scripts/verify-demo.sql)
 - CSV de présents : [scripts/demo-presences.csv](scripts/demo-presences.csv)
 
-Cet environnement doit impérativement utiliser une base Neon distincte de la production et les variables Vercel Preview dédiées. La bannière de test est uniquement visuelle : elle ne remplace pas l'isolation de la base. Ne jamais exécuter le seed sur la base de production.
+L'environnement de test utilise le même projet et la même base Neon que la production, mais dans un schéma PostgreSQL `demo` isolé, avec un rôle dédié `piquets_demo_app` et un `search_path` limité à `demo`. Le guide [docs/demo-mode.md](docs/demo-mode.md) détaille la création du rôle et du schéma via [scripts/setup-demo-isolation.sql](scripts/setup-demo-isolation.sql), la configuration Vercel Preview et les migrations. Le seed et la vérification refusent de s'exécuter hors de ce rôle et de ce schéma ; l'application bloque aussi une URL de base incompatible avec le mode démo. Ne jamais utiliser le rôle propriétaire Neon pour Preview ni exécuter le seed en production.
 
 ## Configuration locale
 
