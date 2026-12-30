@@ -1,6 +1,6 @@
 # Environnement de démonstration
 
-L'environnement de démonstration utilise **le même projet et la même base Neon que la production**, mais dans un schéma PostgreSQL séparé nommé `demo`, avec un rôle SQL dédié. Il ne partage ni les tables opérationnelles ni les comptes Better Auth de production.
+L'environnement de démonstration utilise **le même projet Neon que la production**, mais sur la branche Neon `preview/demo/mode-test` et dans le schéma PostgreSQL `demo`, avec un rôle SQL dédié. Il ne partage ni les tables opérationnelles ni les comptes Better Auth de production.
 
 ## Principe d'isolation
 
@@ -30,7 +30,7 @@ Ne jamais réutiliser le mot de passe de production. Ne jamais le committer dans
 
 Dans les variables d'environnement **Preview uniquement** :
 
-- `DATABASE_URL` : chaîne Neon poolée, mais avec l'utilisateur `piquets_demo_app` et son mot de passe.
+- `DEMO_DATABASE_URL` : chaîne Neon poolée de la branche de test, avec l'utilisateur `piquets_demo_app` et son mot de passe. Ce secret est distinct de `DATABASE_URL`, gérée automatiquement par l'intégration Neon.
 - `BETTER_AUTH_SECRET` : secret distinct de production.
 - `BETTER_AUTH_URL` : URL de prévisualisation Vercel.
 - `ADMIN_EMAIL` : adresse du compte administrateur de test.
@@ -90,7 +90,7 @@ Toujours connecté en tant que `piquets_demo_app` :
 
 ## Protection supplémentaire côté application
 
-Au démarrage, l'application contrôle le nom du rôle contenu dans `DATABASE_URL` : si `NEXT_PUBLIC_DEMO_MODE=true`, seul `piquets_demo_app` est accepté ; si le mode démo est désactivé, ce rôle est refusé. Une mauvaise association entre environnement Vercel et identifiants SQL bloque donc l'initialisation de la base au lieu d'exposer les données de production. Ce contrôle complète les privilèges PostgreSQL ; il ne remplace pas la configuration du `search_path` et les vérifications SQL.
+Au démarrage, l'application utilise exclusivement `DEMO_DATABASE_URL` en mode démo, sans repli vers `DATABASE_URL`. Elle contrôle le rôle contenu dans l'URL choisie : seul `piquets_demo_app` est accepté en mode démo ; hors mode démo, ce rôle est refusé. Un déploiement Git `demo/mode-test` sans activation explicite du mode démo est également bloqué. Une mauvaise association entre environnement Vercel et identifiants SQL bloque donc l'initialisation de la base au lieu d'exposer les données de production. Ce contrôle complète les privilèges PostgreSQL ; il ne remplace pas la configuration du `search_path` et les vérifications SQL.
 
 ## Limites
 
