@@ -27,7 +27,13 @@ export default function SignInPage() {
         cache: "no-store",
       });
       if (!response.ok) throw new Error("Session de démonstration indisponible.");
-      window.location.replace("/");
+      // Preserve direct links (statistics, objectives, duty sheets) without
+      // accepting external callback destinations.
+      const callback = new URLSearchParams(window.location.search).get("callbackURL") || "/";
+      const destination = new URL(callback, window.location.origin);
+      const allowed = destination.origin === window.location.origin &&
+        (destination.pathname === "/" || /^\/(?:personnel|settings|objectives|sheet|history|statistics)(?:\/|$)/.test(destination.pathname));
+      window.location.replace(allowed ? destination.pathname + destination.search : "/");
     } catch {
       setDemoError("Le mode démonstration ne répond pas. Réessayez dans quelques instants.");
       loadingRef.current = false;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, CheckCircle2,
@@ -41,6 +41,27 @@ export default function Home() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const positions = useMemo(() => shift === "jour" ? dayPosts : nightPosts, [shift]);
   const total = shift === "jour" ? 13 : 9;
+  const year = new Date().getFullYear();
+  const [metrics, setMetrics] = useState<{agents:number|null;targets:number|null;validatedAssignments:number|null}>({agents:null,targets:null,validatedAssignments:null});
+  const [metricsLoading, setMetricsLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    async function read(path: string) {
+      const response = await fetch(path, { cache: "no-store" });
+      if (!response.ok) throw new Error("Chargement impossible");
+      return response.json();
+    }
+    void Promise.allSettled([read("/api/agents"), read("/api/annual-targets?year="+year), read("/api/statistics?year="+year)]).then(([staff,targets,stats]) => {
+      if (cancelled) return;
+      setMetrics({
+        agents: staff.status==="fulfilled" ? staff.value.count : null,
+        targets: targets.status==="fulfilled" ? targets.value.data.length : null,
+        validatedAssignments: stats.status==="fulfilled" ? stats.value.summary.assignments : null,
+      });
+      setMetricsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [year]);
 
   return (
     <main className="app-shell">
@@ -85,9 +106,9 @@ export default function Home() {
 
           <div className="section-heading"><div><h3>Activité du jour</h3><p>Accès rapide aux opérations courantes</p></div><span className="muted-label">APERÇU DU TABLEAU DE BORD</span></div>
           <div className="stats-grid">
-            <div className="stat-card"><div className="stat-icon orange"><Users size={19}/></div><div className="stat-label">Agents référencés</div><div className="stat-value">—</div><div className="stat-foot">À renseigner dans le personnel</div></div>
-            <div className="stat-card"><div className="stat-icon green"><ClipboardList size={19}/></div><div className="stat-label">Piquets à produire</div><div className="stat-value">13 <small>jour</small><span className="stat-divider">/</span> 9 <small>nuit</small></div><div className="stat-foot">22 affectations par cycle complet</div></div>
-            <div className="stat-card"><div className="stat-icon blue"><BarChart3 size={19}/></div><div className="stat-label">Objectifs annuels</div><div className="stat-value">—</div><div className="stat-foot">En attente du paramétrage</div></div>
+            <div className="stat-card"><div className="stat-icon orange"><Users size={19}/></div><div className="stat-label">Agents référencés</div><div className="stat-value">{metrics.agents ?? (metricsLoading ? "…" : "—")}</div><div className="stat-foot">{metrics.agents===null ? (metricsLoading ? "Chargement…" : "Personnel indisponible") : "Agents actifs référencés"}</div></div>
+            <div className="stat-card"><div className="stat-icon green"><ClipboardList size={19}/></div><div className="stat-label">Piquets à produire</div><div className="stat-value">13 <small>jour</small><span className="stat-divider">/</span> 9 <small>nuit</small></div><div className="stat-foot">{metrics.validatedAssignments===null ? "22 postes par cycle complet" : metrics.validatedAssignments+" affectations validées en "+year}</div></div>
+            <div className="stat-card"><div className="stat-icon blue"><BarChart3 size={19}/></div><div className="stat-label">Objectifs annuels</div><div className="stat-value">{metrics.targets ?? (metricsLoading ? "…" : "—")}</div><div className="stat-foot">{metrics.targets===null ? (metricsLoading ? "Chargement…" : "Objectifs indisponibles") : "Objectifs configurés · "+year}</div></div>
           </div>
 
           <div className="work-grid">
