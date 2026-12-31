@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, isNull, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { agents, assignments, dutySheetAgents, dutySheets } from "@/db/schema";
+import { agents, annualTargets, assignments, dutySheetAgents, dutySheets } from "@/db/schema";
 import { getCurrentSession } from "@/lib/authorization";
+import { calculateIndividualObjective, type IndividualObjectiveMetrics } from "@/lib/annual-objectives";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export async function GET(request: Request) {
   try {
     const start = `${year}-01-01`;
     const end = `${year}-12-31`;
+    const roster = await db.select({ agentId: agents.id, firstName: agents.firstName, lastName: agents.lastName, grade: agents.grade }).from(agents).where(eq(agents.active, true));
+    const objectives = await db.select().from(annualTargets).where(and(eq(annualTargets.year, year), isNull(annualTargets.functionName), isNull(annualTargets.shift)));
     const presenceRows = await db.select({
       agentId: agents.id, firstName: agents.firstName, lastName: agents.lastName,
       grade: agents.grade, shift: dutySheets.shift, serviceDate: dutySheets.serviceDate
@@ -28,7 +31,7 @@ export async function GET(request: Request) {
       .where(and(gte(dutySheets.serviceDate, start), lte(dutySheets.serviceDate, end), eq(dutySheets.status, "validated")));
 
     const assignmentRows = await db.select({
-      agentId: assignments.agentId, firstName: agents.firstName, lastName: agents.lastName,
+      dutySheetId: assignments.dutySheetId, agentId: assignments.agentId, firstName: agents.firstName, lastName: agents.lastName,
       grade: agents.grade, family: assignments.family, vehicle: assignments.vehicle,
       functionName: assignments.functionName, shift: dutySheets.shift,
       serviceDate: dutySheets.serviceDate
@@ -41,12 +44,16 @@ export async function GET(request: Request) {
       agentId: string; firstName: string; lastName: string; grade: string;
       presences: number; dayPresences: number; nightPresences: number; assignments: number;
       byFamily: Record<string, number>; byFamilyPercent: Record<string, number>; byFunction: Record<string, number>;
+      objectives: IndividualObjectiveMetrics[];
     }>();
+    for (const row of roster) {
+      agentMap.set(row.agentId, { ...row, presences: 0, dayPresences: 0, nightPresences: 0, assignments: 0, byFamily: {}, byFamilyPercent: {}, byFunction: {}, objectives: [] });
+    }
     for (const row of presenceRows) {
       const current = agentMap.get(row.agentId) || {
         agentId: row.agentId, firstName: row.firstName, lastName: row.lastName, grade: row.grade,
         presences: 0, dayPresences: 0, nightPresences: 0, assignments: 0,
-        byFamily: {} as Record<string, number>, byFamilyPercent: {} as Record<string, number>, byFunction: {} as Record<string, number>
+        byFamily: {} as Record<string, number>, byFamilyPercent: {} as Record<string, number>, byFunction: {} as Record<string, number>, objectives: [] as IndividualObjectiveMetrics[]
       };
       current.presences += 1;
       if (row.shift === "jour") current.dayPresences += 1;
@@ -58,14 +65,19 @@ export async function GET(request: Request) {
     const familyMap = new Map<string, number>();
     const functionMap = new Map<string, number>();
     const shiftMap = new Map<string, number>();
+    const seenFamilyGuards = new Set<string>();
     for (const row of assignmentRows) {
       const current = agentMap.get(row.agentId) || {
         agentId: row.agentId, firstName: row.firstName, lastName: row.lastName, grade: row.grade,
         presences: 0, dayPresences: 0, nightPresences: 0, assignments: 0,
-        byFamily: {} as Record<string, number>, byFamilyPercent: {} as Record<string, number>, byFunction: {} as Record<string, number>
+        byFamily: {} as Record<string, number>, byFamilyPercent: {} as Record<string, number>, byFunction: {} as Record<string, number>, objectives: [] as IndividualObjectiveMetrics[]
       };
       current.assignments += 1;
-      current.byFamily[row.family] = (current.byFamily[row.family] || 0) + 1;
+      const key = [row.agentId, row.dutySheetId, row.family].join("|");
+      if (!seenFamilyGuards.has(key)) {
+        current.byFamily[row.family] = (current.byFamily[row.family] || 0) + 1;
+        seenFamilyGuards.add(key);
+      }
       current.byFunction[row.functionName] = (current.byFunction[row.functionName] || 0) + 1;
       agentMap.set(row.agentId, current);
       gradeMap.set(row.grade, (gradeMap.get(row.grade) || 0) + 1);
@@ -76,6 +88,7 @@ export async function GET(request: Request) {
 
     for (const agent of agentMap.values()) {
       agent.byFamilyPercent = Object.fromEntries(["VSAV", "FPT", "EPC", "VLPC"].map(family => [family, agent.presences > 0 ? Math.round(((agent.byFamily[family] || 0) / agent.presences) * 100) : 0]));
+      agent.objectives = objectives.filter(o => o.grade === agent.grade && o.family).map(o => calculateIndividualObjective({ ...o, grade: agent.grade, family: o.family! }, agent.presences, agent.byFamily[o.family!] || 0));
     }
 
     const toRows = (map: Map<string, number>) => Array.from(map, ([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));

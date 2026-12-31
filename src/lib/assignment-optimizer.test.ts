@@ -195,3 +195,21 @@ test("la recherche signale quand elle a atteint sa limite", () => {
 
   assert.equal(result.searchLimitReached, false);
 });
+
+test("à grade et qualifications égaux, l'agent en retard sur sa cible VSAV est prioritaire", () => {
+  const result = optimizeAssignments({
+    posts: [post("vsav")],
+    candidateMap: new Map([["vsav", [candidate("a-en-avance"), candidate("z-en-retard")]]]),
+    individualObjectiveTargets: new Map([["a-en-avance|VSAV", 7.7], ["z-en-retard|VSAV", 7.7]]),
+    individualObjectiveProgress: new Map([["a-en-avance|VSAV", 8], ["z-en-retard|VSAV", 4]]),
+  });
+  assert.equal(result.assignments.get("vsav")?.id, "z-en-retard");
+});
+test("la cible individuelle ne peut pas empêcher un poste d'être pourvu", () => {
+  const result = optimizeAssignments({
+    posts:[post("vsav")], candidateMap:new Map([["vsav",[candidate("seul-agent")]]]),
+    individualObjectiveTargets:new Map([["seul-agent|VSAV",1.4]]),
+    individualObjectiveProgress:new Map([["seul-agent|VSAV",7]]),
+  });
+  assert.equal(result.filledCount,1);
+});

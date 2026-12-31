@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { agents, agentCompetencies, annualTargets, assignments, competencies, dutySheetAgents, dutySheets, familyEnum, postTemplates } from "@/db/schema";
@@ -7,7 +7,7 @@ import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
 import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments } from "@/lib/assignment-history";
-import { aggregateAnnualObjectiveCounts, annualObjectiveKey } from "@/lib/annual-objectives";
+import { annualObjectiveKey, projectedIndividualTarget } from "@/lib/annual-objectives";
 import { createRegenerationPlan } from "@/lib/assignment-regeneration";
 
 export const runtime = "nodejs";
@@ -61,12 +61,15 @@ export async function POST(request: Request) {
       qualified.get(q.agentId)!.add(q.code);
     }
 
+    const previousGuard = sheet.shift === "nuit"
+      ? or(lt(dutySheets.serviceDate, sheet.serviceDate), and(eq(dutySheets.serviceDate, sheet.serviceDate), eq(dutySheets.shift, "jour")))
+      : lt(dutySheets.serviceDate, sheet.serviceDate);
     const historical = await db.select({
       agentId: assignments.agentId, family: assignments.family,
       functionName: assignments.functionName, serviceDate: dutySheets.serviceDate,
       shift: dutySheets.shift
     }).from(assignments).innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
-      .where(and(inArray(assignments.agentId, presentIds), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")))
+      .where(and(inArray(assignments.agentId, presentIds), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated"), previousGuard))
       .orderBy(desc(dutySheets.serviceDate), desc(dutySheets.createdAt));
 
     const year = Number(String(sheet.serviceDate).slice(0, 4));
@@ -79,28 +82,29 @@ export async function POST(request: Request) {
     }).from(annualTargets).where(and(eq(annualTargets.year, year), isNull(annualTargets.functionName), isNull(annualTargets.shift)));
     const objectiveRows = objectives.filter(o => o.grade && o.family);
     const annualPresence = await db.select({
-      grade: agents.grade, serviceDate: dutySheets.serviceDate
+      agentId: dutySheetAgents.agentId
     }).from(dutySheetAgents)
-      .innerJoin(agents, eq(agents.id, dutySheetAgents.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, dutySheetAgents.dutySheetId))
-      .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")));
-    const annualAssignments = await db.select({
-      grade: agents.grade, family: assignments.family
+      .where(and(inArray(dutySheetAgents.agentId, presentIds), gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated"), previousGuard));
+    const annualAssignments = await db.selectDistinct({
+      agentId: assignments.agentId, family: assignments.family, dutySheetId: assignments.dutySheetId,
     }).from(assignments)
-      .innerJoin(agents, eq(agents.id, assignments.agentId))
       .innerJoin(dutySheets, eq(dutySheets.id, assignments.dutySheetId))
-      .where(and(gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated")));
-    const objectiveKey = annualObjectiveKey;
-    const { presenceCounts: gradePresenceCounts, assignmentCounts: objectiveProgress } = aggregateAnnualObjectiveCounts(
-      [...annualPresence, ...present.map(agent => ({ grade: agent.grade }))],
-      annualAssignments,
-    );
-    const objectiveTargets = new Map<string, number>();
-    for (const objective of objectiveRows) {
-      const key = objectiveKey(objective.grade!, objective.family!);
-      const denominator = gradePresenceCounts.get(objective.grade!) || 0;
-      const target = objective.mode === "count" ? (objective.targetCount || 0) : Math.round(denominator * (objective.targetPercent || 0) / 100);
-      objectiveTargets.set(key, target);
+      .where(and(inArray(assignments.agentId, presentIds), gte(dutySheets.serviceDate, yearStart), lte(dutySheets.serviceDate, yearEnd), ne(dutySheets.id, sheet.id), eq(dutySheets.status, "validated"), previousGuard));
+    const presenceCounts = new Map<string, number>();
+    for (const row of annualPresence) presenceCounts.set(row.agentId, (presenceCounts.get(row.agentId) || 0) + 1);
+    const individualObjectiveProgress = new Map<string, number>();
+    for (const row of annualAssignments) {
+      const key = annualObjectiveKey(row.agentId, row.family);
+      individualObjectiveProgress.set(key, (individualObjectiveProgress.get(key) || 0) + 1);
+    }
+    const individualObjectiveTargets = new Map<string, number>();
+    for (const agent of present) {
+      for (const objective of objectiveRows) {
+        if (objective.grade !== agent.grade || !objective.family) continue;
+        individualObjectiveTargets.set(annualObjectiveKey(agent.id, objective.family),
+          projectedIndividualTarget({ ...objective, grade: agent.grade, family: objective.family }, presenceCounts.get(agent.id) || 0));
+      }
     }
     const sameDateOtherShiftRows = await db.select({
       agentId: assignments.agentId, family: assignments.family
@@ -149,14 +153,6 @@ export async function POST(request: Request) {
     }
     const protectedAssignments = existing.filter(item => plan.protectedAssignments.some(protectedItem => protectedItem.id === item.id));
     const protectedAgents = plan.protectedAgents;
-    const protectedPostKeys = plan.protectedPostKeys;
-    for (const item of protectedAssignments) {
-      const protectedPresentAgent = present.find(agent => agent.id === item.agentId);
-      if (protectedPresentAgent) {
-        const targetKey = objectiveKey(protectedPresentAgent.grade, item.family);
-        if (objectiveTargets.has(targetKey)) objectiveProgress.set(targetKey, (objectiveProgress.get(targetKey) || 0) + 1);
-      }
-    }
     const presentById = new Map(present.map(agent => [agent.id, agent]));
     const invalidProtected = protectedAssignments.filter(item => {
       const key = [item.vehicle, item.functionName, item.family, item.competencyCode].join("|");
@@ -204,8 +200,8 @@ export async function POST(request: Request) {
     const optimization = optimizeAssignments({
       posts: postsToGenerate,
       candidateMap,
-      objectiveTargets,
-      objectiveProgress,
+      individualObjectiveTargets,
+      individualObjectiveProgress,
       maxNodes: 50000,
     });
     const best = optimization.assignments;

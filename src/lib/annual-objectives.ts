@@ -52,3 +52,37 @@ export function calculateAnnualObjectiveMetrics(
 
   return { presenceCount, actualCount, calculatedTarget, actualPercent };
 }
+
+
+export type IndividualObjectiveMetrics = {
+  family: string;
+  mode: string;
+  targetCount: number | null;
+  targetPercent: number | null;
+  actualCount: number;
+  actualPercent: number | null;
+  gap: number | null;
+};
+
+export function calculateIndividualObjective(
+  objective: AnnualObjectiveDefinition,
+  presenceCount: number,
+  actualCount: number,
+): IndividualObjectiveMetrics {
+  const actualPercent = presenceCount > 0 ? Math.round(actualCount / presenceCount * 1000) / 10 : null;
+  const gap = objective.mode === "count"
+    ? actualCount - (objective.targetCount ?? 0)
+    : actualPercent === null ? null : Math.round((actualPercent - (objective.targetPercent ?? 0)) * 10) / 10;
+  return { family: objective.family, mode: objective.mode, targetCount: objective.targetCount,
+    targetPercent: objective.targetPercent, actualCount, actualPercent, gap };
+}
+
+// Fractional targets keep small samples meaningful (e.g. 70% of two guards
+// is 1.4, not a rounded target of one). The next presence counts in the
+// projection even if the agent is not ultimately assigned to this family.
+export function projectedIndividualTarget(
+  objective: AnnualObjectiveDefinition, previousPresences: number,
+): number {
+  return objective.mode === "count" ? (objective.targetCount ?? 0)
+    : (previousPresences + 1) * (objective.targetPercent ?? 0) / 100;
+}

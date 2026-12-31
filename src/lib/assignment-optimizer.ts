@@ -28,6 +28,8 @@ type OptimizerOptions = {
   candidateMap: Map<string, OptimizerCandidate[]>;
   objectiveTargets?: Map<string, number>;
   objectiveProgress?: Map<string, number>;
+  individualObjectiveTargets?: Map<string, number>;
+  individualObjectiveProgress?: Map<string, number>;
   maxNodes?: number;
 };
 
@@ -36,6 +38,8 @@ export function optimizeAssignments({
   candidateMap,
   objectiveTargets = new Map(),
   objectiveProgress = new Map(),
+  individualObjectiveTargets = new Map(),
+  individualObjectiveProgress = new Map(),
   maxNodes = 50_000,
 }: OptimizerOptions): OptimizerResult {
   const progress = new Map(objectiveProgress);
@@ -55,6 +59,17 @@ export function optimizeAssignments({
   let searchLimitReached = false;
 
   function objectiveCost(candidate: OptimizerCandidate, post: OptimizerPost) {
+    const individualKey = objectiveKey(candidate.id, post.family);
+    const individualTarget = individualObjectiveTargets.get(individualKey);
+    if (individualTarget !== undefined) {
+      // Incremental squared deviation from the agent's projected target.
+      // Keep priorities bounded so qualifications, rotation and night rules
+      // still influence the choice. Zero goals are neutral.
+      if (individualTarget <= 0) return 0;
+      const actual = individualObjectiveProgress.get(individualKey) || 0;
+      const deficit = individualTarget - actual;
+      return 30 * Math.max(-3, Math.min(3, 1 - 2 * deficit));
+    }
     const target = objectiveTargets.get(objectiveKey(candidate.grade, post.family));
     if (target === undefined || target <= 0) return 0;
     const current = progress.get(objectiveKey(candidate.grade, post.family)) || 0;
@@ -93,8 +108,9 @@ export function optimizeAssignments({
       const key = objectiveKey(candidate.grade, post.family);
       used.add(candidate.id);
       chosen.set(post.id, candidate);
+      const cost = candidateCost(candidate, post);
       progress.set(key, (progress.get(key) || 0) + 1);
-      search(index + 1, score + candidateCost(candidate, post));
+      search(index + 1, score + cost);
       const next = (progress.get(key) || 1) - 1;
       if (next > 0) progress.set(key, next);
       else progress.delete(key);
