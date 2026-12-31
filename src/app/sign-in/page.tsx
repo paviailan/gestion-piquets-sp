@@ -13,7 +13,6 @@ export default function SignInPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
-  const [manualDemo, setManualDemo] = useState(false);
   const [demoError, setDemoError] = useState("");
   const loadingRef = useRef(false);
 
@@ -37,10 +36,6 @@ export default function SignInPage() {
 
   useEffect(() => {
     if (!demoMode) return;
-    if (new URLSearchParams(window.location.search).get("admin") === "1") {
-      setManualDemo(true);
-      return;
-    }
     void startDemo();
   }, [demoMode, startDemo]);
 
@@ -65,7 +60,7 @@ export default function SignInPage() {
     }
   }
 
-  if (demoMode && !manualDemo) {
+  if (demoMode) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-[#f4f5f7] px-4 py-10 text-slate-900">
         <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
@@ -78,7 +73,7 @@ export default function SignInPage() {
             <span aria-hidden="true" className="mx-auto mt-6 block h-8 w-8 animate-spin rounded-full border-4 border-orange-100 border-t-orange-600" />
             <p role="status" className="mt-4 text-sm text-slate-600">Ouverture de votre session de test…</p>
           </>}
-          <p className="mt-5 text-xs text-slate-500">Aucune inscription ni mot de passe à saisir.</p>
+          <p className="mt-5 text-xs text-slate-500">Aucune inscription ni mot de passe à saisir. Les données de test sont fictives et partagées.</p>
           <a href="https://gestion-piquets-sp.vercel.app" className="mt-6 inline-block text-sm font-semibold text-slate-600 hover:text-orange-700">Retour à l’espace opérationnel</a>
         </section>
       </main>
