@@ -86,3 +86,22 @@ export function projectedIndividualTarget(
   return objective.mode === "count" ? (objective.targetCount ?? 0)
     : (previousPresences + 1) * (objective.targetPercent ?? 0) / 100;
 }
+
+
+/** Positive = behind the individual's target, negative = above the target.
+ * Percentage targets compare percentage points, never an absolute number of
+ * missed guards (which would favour agents with longer attendance histories).
+ * A zero target is treated as disabled, consistent with the objectives UI.
+ */
+export function individualObjectivePriority(
+  objective: AnnualObjectiveDefinition, previousPresences: number, actualCount: number,
+): number {
+  if (objective.mode === "count") {
+    const target = objective.targetCount ?? 0;
+    return target > 0 ? Math.max(-100, Math.min(100, 100 * (target - actualCount) / target)) : 0;
+  }
+  const target = objective.targetPercent ?? 0;
+  if (target <= 0) return 0;
+  const actualPercent = previousPresences > 0 ? 100 * actualCount / previousPresences : 0;
+  return Math.max(-100, Math.min(100, target - actualPercent));
+}

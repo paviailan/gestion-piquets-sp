@@ -213,3 +213,25 @@ test("la cible individuelle ne peut pas empêcher un poste d'être pourvu", () =
   });
   assert.equal(result.filledCount,1);
 });
+
+test("la priorité en pourcentage départage les agents même lorsque les volumes de gardes diffèrent", () => {
+  const result = optimizeAssignments({
+    posts:[post("vsav")], candidateMap:new Map([["vsav",[candidate("a-60-pourcent",{totalAssignments:100}),candidate("z-40-pourcent",{totalAssignments:5,sameRoleCount:20})]]]),
+    individualObjectivePriorities:new Map([["a-60-pourcent|VSAV",10],["z-40-pourcent|VSAV",30]]),
+  });
+  assert.equal(result.assignments.get("vsav")?.id,"z-40-pourcent");
+});
+test("le déficit individuel ne justifie pas un double VSAV sur 24 h lorsqu'une alternative existe", () => {
+  const result = optimizeAssignments({
+    posts:[post("vsav")],candidateMap:new Map([["vsav",[candidate("agent-24h",{sameDayVsavPenalty:100}),candidate("agent-alternative")]]]),
+    individualObjectivePriorities:new Map([["agent-24h|VSAV",70],["agent-alternative|VSAV",-30]]),
+  });
+  assert.equal(result.assignments.get("vsav")?.id,"agent-alternative");
+});
+test("à déficit identique, la rotation et l'historique de nuit départagent", () => {
+  const result = optimizeAssignments({
+    posts:[post("vsav")],candidateMap:new Map([["vsav",[candidate("agent-deja-sollicite",{nightVsavPenalty:24}),candidate("agent-moins-sollicite")]]]),
+    individualObjectivePriorities:new Map([["agent-deja-sollicite|VSAV",20],["agent-moins-sollicite|VSAV",20]]),
+  });
+  assert.equal(result.assignments.get("vsav")?.id,"agent-moins-sollicite");
+});

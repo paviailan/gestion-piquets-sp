@@ -7,7 +7,7 @@ import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
 import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments } from "@/lib/assignment-history";
-import { annualObjectiveKey, projectedIndividualTarget } from "@/lib/annual-objectives";
+import { annualObjectiveKey, individualObjectivePriority } from "@/lib/annual-objectives";
 import { createRegenerationPlan } from "@/lib/assignment-regeneration";
 
 export const runtime = "nodejs";
@@ -98,12 +98,13 @@ export async function POST(request: Request) {
       const key = annualObjectiveKey(row.agentId, row.family);
       individualObjectiveProgress.set(key, (individualObjectiveProgress.get(key) || 0) + 1);
     }
-    const individualObjectiveTargets = new Map<string, number>();
+    const individualObjectivePriorities = new Map<string, number>();
     for (const agent of present) {
       for (const objective of objectiveRows) {
         if (objective.grade !== agent.grade || !objective.family) continue;
-        individualObjectiveTargets.set(annualObjectiveKey(agent.id, objective.family),
-          projectedIndividualTarget({ ...objective, grade: agent.grade, family: objective.family }, presenceCounts.get(agent.id) || 0));
+        const key = annualObjectiveKey(agent.id, objective.family);
+        individualObjectivePriorities.set(key,
+          individualObjectivePriority({ ...objective, grade: agent.grade, family: objective.family }, presenceCounts.get(agent.id) || 0, individualObjectiveProgress.get(key) || 0));
       }
     }
     const sameDateOtherShiftRows = await db.select({
@@ -200,8 +201,7 @@ export async function POST(request: Request) {
     const optimization = optimizeAssignments({
       posts: postsToGenerate,
       candidateMap,
-      individualObjectiveTargets,
-      individualObjectiveProgress,
+      individualObjectivePriorities,
       maxNodes: 50000,
     });
     const best = optimization.assignments;

@@ -29,6 +29,7 @@ type OptimizerOptions = {
   objectiveTargets?: Map<string, number>;
   objectiveProgress?: Map<string, number>;
   individualObjectiveTargets?: Map<string, number>;
+  individualObjectivePriorities?: Map<string, number>;
   individualObjectiveProgress?: Map<string, number>;
   maxNodes?: number;
 };
@@ -39,6 +40,7 @@ export function optimizeAssignments({
   objectiveTargets = new Map(),
   objectiveProgress = new Map(),
   individualObjectiveTargets = new Map(),
+  individualObjectivePriorities = new Map(),
   individualObjectiveProgress = new Map(),
   maxNodes = 50_000,
 }: OptimizerOptions): OptimizerResult {
@@ -54,12 +56,20 @@ export function optimizeAssignments({
   const chosen = new Map<string, OptimizerCandidate>();
   let best = new Map<string, OptimizerCandidate>();
   let bestFilled = -1;
-  let bestScore = Number.POSITIVE_INFINITY;
+  // Compare whole feasible sheets: first fill posts, then avoid double VSAV
+  // on the same day, then maximise each agent's annual target catch-up.
+  // Historical rotations and night distribution break equal objective scores.
+  type Score = [number, number, number];
+  let bestScore: Score = [Infinity, Infinity, Infinity];
+  const compare = (a: Score, b: Score) => a[0]-b[0] || a[1]-b[1] || a[2]-b[2];
+  const add = (a: Score, b: Score): Score => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
   let visitedNodes = 0;
   let searchLimitReached = false;
 
   function objectiveCost(candidate: OptimizerCandidate, post: OptimizerPost) {
     const individualKey = objectiveKey(candidate.id, post.family);
+    const priority = individualObjectivePriorities.get(individualKey);
+    if (priority !== undefined) return -priority;
     const individualTarget = individualObjectiveTargets.get(individualKey);
     if (individualTarget !== undefined) {
       // Incremental squared deviation from the agent's projected target.
@@ -76,14 +86,16 @@ export function optimizeAssignments({
     return current < target ? -25 : 25 + (current - target + 1) * 2;
   }
 
-  function candidateCost(candidate: OptimizerCandidate, post: OptimizerPost) {
-    return candidate.sameDayVsavPenalty + candidate.nightVsavPenalty +
-      (candidate.lastFamilies.has(post.family) ? 18 : 0) +
-      candidate.sameRoleCount * 8 + candidate.totalAssignments * 0.15 +
-      objectiveCost(candidate, post);
+  function candidateCost(candidate: OptimizerCandidate, post: OptimizerPost): Score {
+    return [
+      candidate.sameDayVsavPenalty,
+      objectiveCost(candidate, post),
+      candidate.nightVsavPenalty + (candidate.lastFamilies.has(post.family) ? 18 : 0) +
+        candidate.sameRoleCount * 8 + candidate.totalAssignments * 0.15,
+    ];
   }
 
-  function search(index: number, score: number) {
+  function search(index: number, score: Score) {
     if (visitedNodes >= maxNodes) {
       searchLimitReached = true;
       return;
@@ -91,7 +103,7 @@ export function optimizeAssignments({
     visitedNodes += 1;
     if (chosen.size + (ordered.length - index) < bestFilled) return;
     if (index >= ordered.length) {
-      if (chosen.size > bestFilled || (chosen.size === bestFilled && score < bestScore)) {
+      if (chosen.size > bestFilled || (chosen.size === bestFilled && compare(score, bestScore) < 0)) {
         bestFilled = chosen.size;
         bestScore = score;
         best = new Map(chosen);
@@ -102,7 +114,7 @@ export function optimizeAssignments({
     const post = ordered[index];
     const options = [...(candidateMap.get(post.id) || [])]
       .filter(candidate => !used.has(candidate.id))
-      .sort((a, b) => candidateCost(a, post) - candidateCost(b, post) || a.id.localeCompare(b.id));
+      .sort((a, b) => compare(candidateCost(a, post), candidateCost(b, post)) || a.id.localeCompare(b.id));
 
     for (const candidate of options) {
       const key = objectiveKey(candidate.grade, post.family);
@@ -110,7 +122,7 @@ export function optimizeAssignments({
       chosen.set(post.id, candidate);
       const cost = candidateCost(candidate, post);
       progress.set(key, (progress.get(key) || 0) + 1);
-      search(index + 1, score + cost);
+      search(index + 1, add(score, cost));
       const next = (progress.get(key) || 1) - 1;
       if (next > 0) progress.set(key, next);
       else progress.delete(key);
@@ -118,9 +130,9 @@ export function optimizeAssignments({
       used.delete(candidate.id);
       if (visitedNodes > maxNodes) break;
     }
-    search(index + 1, score + 1000);
+    search(index + 1, score);
   }
 
-  search(0, 0);
-  return { assignments: best, visitedNodes, filledCount: bestFilled, score: bestScore, searchLimitReached };
+  search(0, [0, 0, 0]);
+  return { assignments: best, visitedNodes, filledCount: bestFilled, score: bestScore[0] + bestScore[1] + bestScore[2], searchLimitReached };
 }
