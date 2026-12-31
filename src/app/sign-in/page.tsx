@@ -2,11 +2,12 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, ExternalLink, FlaskConical, ShieldCheck } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignInPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"choice" | "signin" | "signup">("choice");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,9 +35,39 @@ export default function SignInPage() {
     }
   }
 
+  if (mode === "choice") {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-[#f4f5f7] px-4 py-10 text-slate-900">
+        <section className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-10">
+          <div className="mb-8">
+            <div className="mb-4 inline-flex rounded-xl bg-orange-600 px-3 py-2 text-sm font-black tracking-widest text-white">PIQUETS SP</div>
+            <h1 className="text-2xl font-bold sm:text-3xl">Choisissez votre espace</h1>
+            <p className="mt-2 text-sm text-slate-500">Gestion des affectations et des feuilles de garde.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button type="button" onClick={() => setMode("signin")} className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-[#29483b] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#29483b]">
+              <span className="mb-4 flex size-12 items-center justify-center rounded-xl bg-[#e6f4eb] text-[#244a3a]"><ShieldCheck size={24} aria-hidden="true" /></span>
+              <h2 className="text-lg font-bold">Espace opérationnel</h2>
+              <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">Accédez aux agents, feuilles de garde et données de votre service.</p>
+              <span className="mt-5 flex w-full items-center justify-between rounded-xl bg-[#29483b] px-4 py-3 text-sm font-bold text-white">Se connecter <ArrowRight size={17} aria-hidden="true" /></span>
+            </button>
+            <a href="https://gestion-piquets-sp-git-demo-mode-test-paviailan96-6242.vercel.app" target="_blank" rel="noopener noreferrer" className="group flex flex-col items-start rounded-2xl border border-orange-200 bg-orange-50 p-5 text-left no-underline transition hover:border-orange-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
+              <span className="mb-4 flex size-12 items-center justify-center rounded-xl bg-orange-100 text-orange-700"><FlaskConical size={24} aria-hidden="true" /></span>
+              <h2 className="text-lg font-bold text-slate-900">Mode démonstration</h2>
+              <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">Testez les piquets avec 30 agents fictifs, sans modifier les données réelles.</p>
+              <span className="mt-5 flex w-full items-center justify-between rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white">Ouvrir la démo <ExternalLink size={17} aria-hidden="true" /></span>
+            </a>
+          </div>
+          <p className="mt-6 text-center text-xs text-slate-500">Les deux espaces utilisent des données et des comptes séparés.</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen flex items-center justify-center bg-[#f4f5f7] px-4 py-10 text-slate-900">
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-xl">
+        <button type="button" onClick={() => { setMode("choice"); setError(""); setPassword(""); }} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-orange-700"><ArrowLeft size={16} aria-hidden="true" /> Choisir un autre espace</button>
         <div className="mb-8">
           <div className="mb-3 inline-flex rounded-xl bg-orange-600 px-3 py-2 text-sm font-black tracking-widest text-white">PIQUETS SP</div>
           <h1 className="text-2xl font-bold">{mode === "signin" ? "Connexion" : "Créer le premier compte"}</h1>
