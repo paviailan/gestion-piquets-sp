@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownToLine, ArrowRight, BarChart3, CalendarDays, CheckCircle2,
   ChevronDown, ClipboardList, FileSpreadsheet, FileUp, Flame, LayoutDashboard,
-  Settings2, ShieldCheck, Users, WandSparkles, Clock3, Menu, X
+  Settings2, ShieldCheck, Users, WandSparkles, Clock3, Menu, X, FlaskConical, ExternalLink
 } from "lucide-react";
 
 type Shift = "jour" | "nuit";
@@ -56,6 +56,7 @@ export default function Home() {
               <Icon size={18}/><span>{label}</span>{label === "Feuille de garde" && <span className="nav-dot"/>}
             </button>
           ))}
+          <a className="nav-link" href="https://gestion-piquets-sp-git-demo-mode-test-paviailan96-6242.vercel.app" target="_blank" rel="noopener noreferrer" onClick={() => setMobileOpen(false)}><FlaskConical size={18}/><span>Mode démonstration</span><ExternalLink size={14} className="ml-auto" aria-hidden="true" /></a>
         </nav>
         <div className="sidebar-bottom">
           <div className="security-note"><ShieldCheck size={17}/><span>Données protégées<br/><small>Accès sécurisé</small></span></div>
