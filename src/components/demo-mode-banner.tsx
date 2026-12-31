@@ -8,7 +8,7 @@ export default function DemoModeBanner() {
     >
       <span aria-hidden="true">🧪</span>
       ENVIRONNEMENT DE TEST — PERSONNELS ET DONNÉES FICTIFS
-      <span className="font-medium">Ne pas utiliser pour une garde réelle.</span>
+      <span className="font-medium">Modifications partagées entre visiteurs. Ne pas utiliser pour une garde réelle.</span>
     </div>
   );
 }
