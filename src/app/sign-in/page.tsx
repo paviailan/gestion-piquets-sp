@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
@@ -12,6 +12,37 @@ export default function SignInPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+  const [manualDemo, setManualDemo] = useState(false);
+  const [demoError, setDemoError] = useState("");
+  const loadingRef = useRef(false);
+
+  const startDemo = useCallback(async () => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setDemoError("");
+    try {
+      const response = await fetch("/api/demo-session", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Session de démonstration indisponible.");
+      window.location.replace("/");
+    } catch {
+      setDemoError("Le mode démonstration ne répond pas. Réessayez dans quelques instants.");
+      loadingRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!demoMode) return;
+    if (new URLSearchParams(window.location.search).get("admin") === "1") {
+      setManualDemo(true);
+      return;
+    }
+    void startDemo();
+  }, [demoMode, startDemo]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,6 +63,26 @@ export default function SignInPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (demoMode && !manualDemo) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-[#f4f5f7] px-4 py-10 text-slate-900">
+        <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
+          <div className="mb-4 inline-flex rounded-xl bg-orange-600 px-3 py-2 text-sm font-black tracking-widest text-white">PIQUETS SP</div>
+          <h1 className="text-2xl font-bold">Mode démonstration</h1>
+          {demoError ? <>
+            <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{demoError}</p>
+            <button type="button" onClick={() => void startDemo()} className="mt-4 w-full rounded-xl bg-orange-600 px-4 py-3 font-bold text-white">Réessayer</button>
+          </> : <>
+            <span aria-hidden="true" className="mx-auto mt-6 block h-8 w-8 animate-spin rounded-full border-4 border-orange-100 border-t-orange-600" />
+            <p role="status" className="mt-4 text-sm text-slate-600">Ouverture de votre session de test…</p>
+          </>}
+          <p className="mt-5 text-xs text-slate-500">Aucune inscription ni mot de passe à saisir.</p>
+          <a href="https://gestion-piquets-sp.vercel.app" className="mt-6 inline-block text-sm font-semibold text-slate-600 hover:text-orange-700">Retour à l’espace opérationnel</a>
+        </section>
+      </main>
+    );
   }
 
   return (
