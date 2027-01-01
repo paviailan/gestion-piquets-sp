@@ -50,12 +50,12 @@ export default function AssignmentWhy({ id, explanation, manual, locked, agentId
   >
     <button type="button" aria-expanded={visible} aria-controls={panelId}
       onClick={() => setPinned(value => !value)}
-      className="flex w-full flex-wrap items-center justify-between gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:border-orange-300 hover:bg-orange-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
-      <span className="inline-flex items-center gap-1.5"><Info size={15} className="text-orange-700"/> Pourquoi ce choix ?</span>
-      <span className="inline-flex items-center gap-1 text-slate-500 tabular-nums">{label}<ChevronDown size={14} className={visible ? "rotate-180" : ""}/></span>
+      className="flex w-full flex-wrap items-center justify-between gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-left text-sm font-bold text-brand-800 hover:border-brand-400 hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
+      <span className="inline-flex items-center gap-1.5"><Info size={15} className="text-brand-700"/> Pourquoi ce choix ?</span>
+      <span className="inline-flex items-center gap-1 font-bold text-brand-800 tabular-nums">{label}<ChevronDown size={14} className={visible ? "rotate-180" : ""}/></span>
     </button>
-    {visible && <div id={panelId} role="region" aria-label="Justification de l’affectation" className="pt-1 sm:absolute sm:left-0 sm:right-0 sm:top-full sm:z-30">
-      <div className="rounded-xl border border-slate-300 bg-white p-3 text-xs leading-relaxed text-slate-700 shadow-xl">
+    {visible && <div id={panelId} role="region" aria-label="Justification de l’affectation" className="pt-2 sm:absolute sm:left-0 sm:right-0 sm:top-full sm:z-30">
+      <div className="rounded-xl border border-slate-300 bg-white p-4 text-sm leading-relaxed text-slate-700 shadow-xl">
         {manual ? <p><strong>Affectation manuelle.</strong> Le choix a été effectué par un utilisateur, pas par le moteur de génération.</p> :
           !e ? <p><strong>Justification non enregistrée.</strong> Cette affectation date d’avant cette fonctionnalité{locked ? " ou provient d’un poste conservé." : ". Relance la génération si la feuille est en brouillon."}</p> :
           <>
@@ -64,15 +64,15 @@ export default function AssignmentWhy({ id, explanation, manual, locked, agentId
             <div className="mt-3 rounded-lg bg-slate-50 p-2.5">
               <div className="flex items-center justify-between gap-2"><strong>{e.family} · {e.year}</strong><span className="text-slate-500">{e.familyAssignments} / {e.presences} gardes</span></div>
               <div className="mt-1 flex items-end justify-between gap-2">
-                <div><p className="text-[11px] text-slate-500">Taux avant la garde</p><p className="text-lg font-black tabular-nums text-slate-900">{e.actualPercent === null ? "—" : fmt(e.actualPercent) + " %"}</p></div>
-                <div className="text-right"><p className="text-[11px] text-slate-500">Cible annuelle</p><p className="text-base font-bold tabular-nums">{!objective ? "Non définie" : !objective.enabled ? "Désactivée" : fmt(objective.target)+(percentGoal ? " %" : " gardes")}</p></div>
+                <div><p className="text-[11px] text-slate-500">Taux avant la garde</p><p className="text-2xl font-black tabular-nums text-slate-900">{e.actualPercent === null ? "—" : fmt(e.actualPercent) + " %"}</p></div>
+                <div className="text-right"><p className="text-[11px] text-slate-500">Cible annuelle</p><p className="text-xl font-bold tabular-nums">{!objective ? "Non définie" : !objective.enabled ? "Désactivée" : fmt(objective.target)+(percentGoal ? " %" : " gardes")}</p></div>
               </div>
               {percentGoal && objective?.enabled && <div className="mt-2">
-                <div className="relative h-2 rounded-full bg-slate-200" aria-label={e.actualPercent === null ? "Pas encore de taux" : "Taux actuel : " + fmt(e.actualPercent) + " pour cent, cible : " + fmt(objective.target) + " pour cent"}>
-                  <div className="h-full rounded-full bg-orange-500" style={{ width: clamp(e.actualPercent ?? 0) + "%" }}/>
-                  <span className="absolute -top-1 h-4 w-0.5 rounded-full bg-slate-800" style={{ left: "calc(" + clamp(objective.target) + "% - 1px)" }}/>
+                <div className="relative h-3 rounded-full bg-slate-200" aria-label={e.actualPercent === null ? "Pas encore de taux" : "Taux actuel : " + fmt(e.actualPercent) + " pour cent, cible : " + fmt(objective.target) + " pour cent"}>
+                  <div className={"h-full rounded-full "+(objective.gap===null?"bg-slate-500":objective.gap<0?"bg-rose-700":objective.gap===0?"bg-emerald-700":"bg-amber-600")} style={{ width: clamp(e.actualPercent ?? 0) + "%" }}/>
+                  <span className="absolute -top-1 h-5 w-0.5 rounded-full bg-slate-800" style={{ left: "calc(" + clamp(objective.target) + "% - 1px)" }}/>
                 </div>
-                <div className="mt-2 text-right text-[11px] text-slate-500">Trait noir : cible</div>
+                <div className="mt-2 text-right text-xs text-slate-600">Repère noir : cible</div>
               </div>}
               {objective?.enabled && objective.gap !== null && <p className={"mt-1 font-bold " + (objective.gap < 0 ? "text-rose-700" : objective.gap === 0 ? "text-emerald-700" : "text-amber-700")}>Écart : {signed(objective.gap)} {percentGoal ? "points" : "garde(s)"}</p>}
               {e.actualPercent === null && <p className="mt-1 text-slate-500">Aucune présence validée antérieure cette année.</p>}

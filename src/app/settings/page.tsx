@@ -74,15 +74,15 @@ export default function SettingsPage() {
 
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-8">
     <div className="mx-auto max-w-6xl">
-      <Link href="/" className="text-sm font-semibold text-orange-700">← Tableau de bord</Link>
+      <Link href="/" className="text-sm font-semibold text-brand-700">← Tableau de bord</Link>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-3xl font-black">Paramétrage des piquets</h1><p className="mt-1 text-slate-500">Configurez séparément les postes de jour et de nuit.</p></div>
-        {isAdmin && <button onClick={() => void save()} disabled={saving || templates.length === 0} className="rounded-xl bg-orange-600 px-5 py-3 font-bold text-white disabled:opacity-50">{saving ? "Enregistrement…" : "Enregistrer le paramétrage"}</button>}
+        {isAdmin && <button onClick={() => void save()} disabled={saving || templates.length === 0} className="rounded-xl bg-brand-700 px-5 py-3 font-bold text-white disabled:opacity-50">{saving ? "Enregistrement…" : "Enregistrer le paramétrage"}</button>}
       </div>
-      {message && <p role="status" className="mt-5 rounded-xl bg-orange-50 p-3 text-sm text-orange-900">{message}</p>}
+      {message && <p role="status" className="mt-5 rounded-xl bg-brand-50 p-3 text-sm text-brand-900">{message}</p>}
       {!isAdmin && <p className="mt-5 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">Consultation seule : seul un administrateur peut modifier les postes.</p>}
       {(["jour", "nuit"] as const).map(shift => <section key={shift} className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><h2 className="text-lg font-bold">{shift === "jour" ? "Garde de jour" : "Garde de nuit"}</h2><p className="text-sm text-slate-500">{templates.filter(t => t.shift === shift).length} postes configurés</p></div>{isAdmin && <button onClick={() => addTemplate(shift)} className="rounded-lg border border-orange-200 px-3 py-2 text-sm font-semibold text-orange-700">+ Ajouter un poste</button>}</div>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><h2 className="text-lg font-bold">{shift === "jour" ? "Garde de jour" : "Garde de nuit"}</h2><p className="text-sm text-slate-500">{templates.filter(t => t.shift === shift).length} postes configurés</p></div>{isAdmin && <button onClick={() => addTemplate(shift)} className="rounded-lg border border-brand-200 px-3 py-2 text-sm font-semibold text-brand-700">+ Ajouter un poste</button>}</div>
         <div className="divide-y divide-slate-100">
           {templates.map((item, index) => item.shift !== shift ? null : <div key={index} className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1.5fr_auto] lg:items-end">
             <label className="text-xs font-bold uppercase text-slate-500">Véhicule<input disabled={!isAdmin} value={item.vehicle} onChange={e => update(index, { vehicle: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal normal-case"/></label>

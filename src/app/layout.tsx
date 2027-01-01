@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import WorkspaceNavigation from "@/components/workspace-navigation";
 import DemoModeBanner from "@/components/demo-mode-banner";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fr">
-      <body><DemoModeBanner />{children}</body>
+      <body><DemoModeBanner /><WorkspaceNavigation>{children}</WorkspaceNavigation></body>
     </html>
   );
 }

@@ -93,9 +93,9 @@ export default function DutySheetImportPage() {
 
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-8">
     <div className="mx-auto max-w-5xl">
-      <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-orange-700"><ArrowLeft size={16}/> Tableau de bord</Link>
+      <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><ArrowLeft size={16}/> Tableau de bord</Link>
       <div className="mb-7 mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div><div className="text-xs font-bold tracking-[.18em] text-orange-700">FEUILLE DE GARDE</div><h1 className="mt-2 text-3xl font-black">Importer les présents</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Charge une liste d’agents, vérifie les correspondances avec le personnel enregistré, puis sauvegarde la présence de cette garde.</p></div>
+        <div><div className="text-xs font-bold tracking-[.18em] text-brand-700">FEUILLE DE GARDE</div><h1 className="mt-2 text-3xl font-black">Importer les présents</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Charge une liste d’agents, vérifie les correspondances avec le personnel enregistré, puis sauvegarde la présence de cette garde.</p></div>
         <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800"><ShieldCheck className="mr-2 inline" size={16}/> Contrôle avant enregistrement</div>
       </div>
 
@@ -103,7 +103,7 @@ export default function DutySheetImportPage() {
       {error && <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><XCircle size={18}/>{error}</div>}
       {message && <div role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"><CheckCircle2 size={18}/>{message}</div>}
 
-      {existingSheets.length > 0 && <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-3"><h2 className="text-lg font-bold">Feuilles déjà enregistrées</h2><p className="text-sm text-slate-500">Reprendre une garde en brouillon ou consulter une feuille validée.</p></div><div className="divide-y divide-slate-100">{existingSheets.slice(0,8).map(sheet=><div key={sheet.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="flex items-center gap-3"><CalendarDays size={18} className="text-orange-700"/><div><div className="text-sm font-bold">{new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(sheet.serviceDate+"T12:00:00Z"))} · {sheet.shift==="jour"?"Jour":"Nuit"}</div><div className="text-xs text-slate-500">{sheet.presentCount} présent(s) · {sheet.status==="draft"?"Brouillon":"Validée"}</div></div></div><Link href={"/sheet/"+sheet.id} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold">Ouvrir</Link></div>)}</div><Link href="/history" className="mt-3 inline-block text-sm font-semibold text-orange-700">Voir tout l’historique →</Link></section>}
+      {existingSheets.length > 0 && <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-3"><h2 className="text-lg font-bold">Feuilles déjà enregistrées</h2><p className="text-sm text-slate-500">Reprendre une garde en brouillon ou consulter une feuille validée.</p></div><div className="divide-y divide-slate-100">{existingSheets.slice(0,8).map(sheet=><div key={sheet.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="flex items-center gap-3"><CalendarDays size={18} className="text-brand-700"/><div><div className="text-sm font-bold">{new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(sheet.serviceDate+"T12:00:00Z"))} · {sheet.shift==="jour"?"Jour":"Nuit"}</div><div className="text-xs text-slate-500">{sheet.presentCount} présent(s) · {sheet.status==="draft"?"Brouillon":"Validée"}</div></div></div><Link href={"/sheet/"+sheet.id} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold">Ouvrir</Link></div>)}</div><Link href="/history" className="mt-3 inline-block text-sm font-semibold text-brand-700">Voir tout l’historique →</Link></section>}
 
       <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-lg font-bold">1. Informations de la garde</h2>
@@ -116,8 +116,8 @@ export default function DutySheetImportPage() {
       <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="mb-2 text-lg font-bold">2. Fichier des agents présents</h2>
         <p className="mb-4 text-sm text-slate-500">Format accepté actuellement : CSV avec une colonne « Matricule » ou « Nom » / « Agent », ou une identité par ligne. Les fichiers Excel peuvent être exportés en CSV.</p>
-        <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center hover:border-orange-400">
-          {loading ? <Loader2 className="mb-2 animate-spin text-orange-600" size={28}/> : <FileUp className="mb-2 text-orange-600" size={28}/>}
+        <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center hover:border-brand-400">
+          {loading ? <Loader2 className="mb-2 animate-spin text-brand-600" size={28}/> : <FileUp className="mb-2 text-brand-600" size={28}/>}
           <span className="font-bold">{loading ? "Lecture du fichier…" : fileName || "Choisir un fichier CSV"}</span>
           <span className="mt-1 text-xs text-slate-500">Clique ici pour parcourir ton ordinateur</span>
           <input type="file" accept=".csv,text/csv" onChange={handleFile} className="hidden" disabled={!isAdmin || loading}/>
@@ -135,7 +135,7 @@ export default function DutySheetImportPage() {
             </select>
           </div>)}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 p-5"><div className="flex items-center gap-2 text-xs text-slate-500"><Users size={16}/>{rows.length} ligne(s) importée(s) · {new Set(selectedIds).size} agent(s) distinct(s)</div><button onClick={saveImport} disabled={!isAdmin || !canSave} className="rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{saving ? "Enregistrement…" : "Valider et enregistrer les présents"}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 p-5"><div className="flex items-center gap-2 text-xs text-slate-500"><Users size={16}/>{rows.length} ligne(s) importée(s) · {new Set(selectedIds).size} agent(s) distinct(s)</div><button onClick={saveImport} disabled={!isAdmin || !canSave} className="rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{saving ? "Enregistrement…" : "Valider et enregistrer les présents"}</button></div>
         {duplicateIds.length > 0 && <p className="px-5 pb-4 text-sm text-red-700">Un même agent est sélectionné plusieurs fois. Corrige les doublons avant de continuer.</p>}
       </section>}
 
