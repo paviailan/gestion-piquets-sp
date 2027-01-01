@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { normalizeDutySheetValue, parseDutySheetCsv } from "@/lib/parse-duty-sheet-csv";
+import { selectDemoAgents, type DemoScenario } from "@/lib/demo-selection";
 import { ArrowLeft, CalendarDays, CheckCircle2, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Users, XCircle } from "lucide-react";
 
 type Agent = { id: string; matricule: string | null; firstName: string; lastName: string; grade: string; regime: "12h" | "24h"; active: boolean };
@@ -49,7 +50,18 @@ export default function DutySheetImportPage() {
   const unmatchedCount = rows.length - matchedCount;
   const selectedIds = useMemo(() => rows.filter(row => row.agentId).map(row => row.agentId), [rows]);
   const duplicateIds = useMemo(() => selectedIds.filter((id, index) => selectedIds.indexOf(id) !== index), [selectedIds]);
-  const canSave = rows.length > 0 && unmatchedCount === 0 && duplicateIds.length === 0 && !saving;
+  const existingDate = existingSheets.find(sheet => sheet.serviceDate === date && sheet.shift === shift);
+  const canSave = rows.length > 0 && unmatchedCount === 0 && duplicateIds.length === 0 && !saving && !existingDate;
+  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+  const demoComplete = demoMode ? selectDemoAgents(agents,"complete").length : 0;
+  const demoRestricted = demoMode ? selectDemoAgents(agents,"without_chiefs").length : 0;
+  function loadDemoScenario(scenario:DemoScenario) {
+    if (!demoMode || !isAdmin) return;
+    const selected = selectDemoAgents(agents,scenario);
+    if (!selected.length) {setError("Aucun agent fictif actif ne correspond à ce scénario.");return;}
+    setError("");setMessage("");setFileName(scenario==="complete"?"DEMO - effectif complet":"DEMO - effectif restreint");
+    setRows(selected.map((agent,index)=>({source:agent.matricule+" · "+agent.firstName+" "+agent.lastName,line:index+1,agentId:agent.id})));
+  }
 
   function findAgent(value: string) {
     const key = normalizeDutySheetValue(value);
@@ -111,10 +123,12 @@ export default function DutySheetImportPage() {
           <label className="text-sm font-semibold">Date de garde<input type="date" value={date} onChange={event => setDate(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"/></label>
           <label className="text-sm font-semibold">Type de garde<select value={shift} onChange={event => setShift(event.target.value as "jour" | "nuit")} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"><option value="jour">Garde de jour</option><option value="nuit">Garde de nuit</option></select></label>
         </div>
+        {existingDate&&<p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Une feuille existe déjà pour cette date et cette vacation. <Link className="font-bold underline" href={"/sheet/"+existingDate.id}>Ouvrir la feuille existante</Link> ou choisir une autre date.</p>}
       </section>
 
       <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-2 text-lg font-bold">2. Fichier des agents présents</h2>
+        <h2 className="mb-2 text-lg font-bold">2. Liste des agents présents</h2>
+        {demoMode&&isAdmin&&<div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-4"><h3 className="font-bold text-brand-800">Essai rapide sans fichier</h3><p className="mt-1 text-sm text-slate-700">Charge un jeu de personnels fictifs, vérifie la liste puis enregistre-la à la date et à la vacation choisies. Les compétences actuelles restent appliquées.</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={!demoComplete||loading||saving} onClick={()=>loadDemoScenario("complete")} className="rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Effectif complet · {demoComplete} SP</button><button type="button" disabled={!demoRestricted||loading||saving} onClick={()=>loadDemoScenario("without_chiefs")} className="rounded-lg border border-brand-300 bg-white px-4 py-2.5 text-sm font-bold text-brand-800 disabled:opacity-50">Effectif restreint · {demoRestricted} SP</button></div><p className="mt-2 text-xs text-slate-600">Le jeu restreint a été initialement conçu sans chefs pour tester les postes non pourvus ; il reflète les modifications du personnel de la démo.</p></div>}
         <p className="mb-4 text-sm text-slate-500">Format accepté actuellement : CSV avec une colonne « Matricule » ou « Nom » / « Agent », ou une identité par ligne. Les fichiers Excel peuvent être exportés en CSV.</p>
         <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center hover:border-brand-400">
           {loading ? <Loader2 className="mb-2 animate-spin text-brand-600" size={28}/> : <FileUp className="mb-2 text-brand-600" size={28}/>}
@@ -128,7 +142,7 @@ export default function DutySheetImportPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5"><div><h2 className="text-lg font-bold">3. Vérification des correspondances</h2><p className="mt-1 text-sm text-slate-500">Chaque ligne doit correspondre à un agent actif du référentiel.</p></div><div className="flex gap-2 text-xs font-bold"><span className="rounded-full bg-emerald-50 px-3 py-2 text-emerald-800">{matchedCount} reconnu(s)</span><span className="rounded-full bg-amber-50 px-3 py-2 text-amber-800">{unmatchedCount} à vérifier</span></div></div>
         <div className="divide-y divide-slate-100">
           {rows.map((row, index) => <div key={index} className="grid gap-2 p-4 sm:grid-cols-[1fr_1.2fr] sm:items-center">
-            <div className="min-w-0"><div className="truncate text-sm font-semibold">{row.source}</div><div className="text-xs text-slate-400">Ligne {row.line}</div></div>
+            <div className="min-w-0"><div className="truncate text-sm font-semibold">{row.source}</div><div className="text-xs text-slate-400">Entrée {row.line}</div></div>
             <select value={row.agentId} onChange={event => setRows(current => current.map((item, i) => i === index ? { ...item, agentId: event.target.value } : item))} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
               <option value="">— Sélectionner l’agent correspondant —</option>
               {agents.map(agent => <option key={agent.id} value={agent.id}>{agent.firstName} {agent.lastName} · {gradeLabels[agent.grade] || agent.grade}{agent.matricule ? " · " + agent.matricule : ""}</option>)}

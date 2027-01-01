@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { assessPercentageObjectives } from "@/lib/objective-feasibility";
 
 type Grade="sapeur"|"caporal"|"caporal_chef"|"sergent"|"sergent_chef"|"adjudant"|"adjudant_chef"|"lieutenant"|"capitaine"|"commandant"|"autre";
 type Family="VSAV"|"FPT"|"EPC"|"VLPC";
@@ -20,15 +21,17 @@ export default function ObjectivesPage(){
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState("");
   const [legacyCount,setLegacyCount]=useState(0);
+  const [capacityContext,setCapacityContext]=useState<{presenceByGrade:Record<string,number>;assignmentsByFamily:Record<string,number>;validatedPresences:number}|null>(null);
   const [error,setError]=useState("");
   async function load(selectedYear:number){
-    setLoading(true);setError("");setMessage("");
+    setLoading(true);setError("");setMessage("");setCapacityContext(null);
     try{
       const response=await fetch("/api/annual-targets?year="+selectedYear,{cache:"no-store"});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Chargement impossible.");
       setTargets(result.data.map((r:Target)=>({...r,year:selectedYear,mode:r.mode==="count"?"count":"percentage"})));
       setLegacyCount(result.legacyObjectiveCount||0);
+      setCapacityContext(result.capacityContext||null);
     }catch(e){setError(e instanceof Error?e.message:"Erreur de chargement.");}
     finally{setLoading(false);}
   }
@@ -50,6 +53,8 @@ export default function ObjectivesPage(){
     }catch(e){setError(e instanceof Error?e.message:"Erreur d'enregistrement.");}
     finally{setSaving(false);}
   }
+  const feasibility=assessPercentageObjectives(targets,capacityContext?.presenceByGrade||{},capacityContext?.assignmentsByFamily||{});
+  const formatCount=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:1});
   if(isPending||loading&&session)return <main className="min-h-screen bg-slate-50 p-8">Chargement des objectifs…</main>;
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-8"><div className="mx-auto max-w-6xl">
     <Link href="/" className="text-sm font-semibold text-brand-700">← Tableau de bord</Link>
@@ -58,6 +63,14 @@ export default function ObjectivesPage(){
     {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}{message&&<p role="status" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
     {!isAdmin&&<p className="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800">Consultation seule : seul un administrateur peut modifier les objectifs.</p>}
     {legacyCount>0&&<p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{legacyCount} ancien(s) objectif(s) par fonction et période sont conservés dans l’historique, mais ne sont plus appliqués. Configure les nouveaux objectifs par famille de véhicule.</p>}
+    {feasibility.grades.length>0&&<section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 className="text-lg font-bold">Vérification des cibles</h2>
+      <p className="mt-1 text-sm text-slate-600">Cumuls des objectifs en pourcentage par grade. Plus de 100 % ne peut pas être atteint avec un seul piquet par SP et par garde.</p>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{feasibility.grades.map(row=><div key={row.grade} className={"rounded-xl border p-3 "+(row.over100?"border-red-300 bg-red-50":"border-slate-200 bg-slate-50")}><div className="flex items-center justify-between gap-2"><strong className="text-sm">{gradeOptions.find(([value])=>value===row.grade)?.[1]||row.grade}</strong><span className={"text-lg font-black "+(row.over100?"text-red-800":"text-slate-900")}>{formatCount(row.total)} %</span></div><p className={"mt-1 text-xs "+(row.over100?"font-bold text-red-800":"text-slate-600")}>{row.over100?"Cumul supérieur à 100 % · cibles incompatibles":"Cumul dans la limite de 100 %"}</p></div>)}</div>
+      {capacityContext&&capacityContext.validatedPresences>0&&<div className="mt-5 border-t border-slate-200 pt-4"><h3 className="font-bold">Capacité observée par véhicule</h3><p className="mt-1 text-xs text-slate-600">Comparaison sur les gardes déjà validées : affectations qu’exigeraient les cibles en pourcentage actuelles contre les affectations réellement disponibles sur ces gardes. Ce n’est pas une prévision annuelle ni une preuve de faisabilité ; les qualifications et les cibles en nombre peuvent ajouter des contraintes.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{feasibility.families.map(row=><div key={row.family} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><strong>{row.family}</strong><p className="mt-1 text-sm">Cible calculée : <strong>{formatCount(row.required)}</strong></p><p className="text-sm">Piquets réalisés : <strong>{formatCount(row.observed)}</strong></p>{row.shortfall>0.000001?<p className="mt-2 text-xs font-bold text-amber-900">Manque indicatif : {formatCount(row.shortfall)}</p>:<p className="mt-2 text-xs text-slate-600">Volume global suffisant à ce stade</p>}</div>)}</div></div>}
+      {capacityContext?.validatedPresences===0&&<p className="mt-4 text-sm text-slate-600">Aucune présence validée pour comparer les cibles aux volumes de piquets.</p>}
+    </section>}
     <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-4"><h2 className="font-bold">Règles de répartition souhaitées</h2><p className="mt-1 text-xs text-slate-500">Chaque SP doit tendre vers la cible de son grade, sur ses propres gardes validées. Jour et nuit sont cumulés, et chef, conducteur et équipier comptent de la même façon sur une famille de véhicule. Une garde de 24 h compte deux présences si les deux feuilles sont validées. Les résultats ci-dessous sont une synthèse par grade ; consulte le suivi individuel pour voir les écarts.</p></div>
       {targets.length===0?<div className="py-12 text-center"><p className="font-semibold">Aucun objectif paramétré pour {year}</p><p className="mt-1 text-sm text-slate-500">Ajoute un objectif pour commencer. Sans objectif, le moteur conserve ses règles de rotation et d’équité existantes.</p></div>:<div className="space-y-3">{targets.map((row,index)=><div key={index} className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
         <label className="text-xs font-bold uppercase text-slate-500">Grade<select disabled={!isAdmin} value={row.grade} onChange={e=>update(index,{grade:e.target.value as Grade})} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal normal-case">{gradeOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>

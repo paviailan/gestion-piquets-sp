@@ -6,7 +6,7 @@ import { agents, agentCompetencies, annualTargets, assignments, competencies, du
 import { isAdministrator } from "@/lib/authorization";
 import { optimizeAssignments } from "@/lib/assignment-optimizer";
 import { isEligibleForPost } from "@/lib/assignment-eligibility";
-import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments } from "@/lib/assignment-history";
+import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments, lastAssignedFamilies } from "@/lib/assignment-history";
 import { annualObjectiveKey, individualObjectivePriority } from "@/lib/annual-objectives";
 import { createRegenerationPlan } from "@/lib/assignment-regeneration";
 import { createAssignmentExplanation } from "@/lib/assignment-explanation";
@@ -125,11 +125,7 @@ export async function POST(request: Request) {
       historyByAgent.get(h.agentId)!.push(h);
     }
     for (const [agentId, rows] of historyByAgent) {
-      const mostRecent = rows[0];
-      if (mostRecent) {
-        const lastSheetRows = rows.filter(row => row.serviceDate === mostRecent.serviceDate && row.shift === mostRecent.shift);
-        lastFamiliesByAgent.set(agentId, new Set(lastSheetRows.map(row => row.family)));
-      }
+      lastFamiliesByAgent.set(agentId, lastAssignedFamilies(rows));
     }
 
     const existing = await db.select().from(assignments).where(eq(assignments.dutySheetId, sheet.id));
@@ -223,7 +219,7 @@ export async function POST(request: Request) {
         objective: objective ? { ...objective, grade: candidate.grade, family: post.family } : undefined,
         candidates: candidateMap.get(post.id) || [], selectedAgentIds,
         priorityByAgent: new Map((candidateMap.get(post.id) || []).map(c => [c.id, individualObjectivePriorities.get(annualObjectiveKey(c.id, post.family)) || 0])),
-        searchLimitReached: optimization.searchLimitReached,
+        searchLimitReached: optimization.searchLimitReached, optimizer: "min_cost_max_flow",
       });
       return [{
         agentId: candidate.id, family: post.family, vehicle: post.vehicle,
@@ -254,7 +250,7 @@ export async function POST(request: Request) {
 
     const missing = postsToGenerate.filter(post => !best.has(post.id)).map(post => ({ vehicle: post.vehicle, functionName: post.functionName, family: post.family, competencyCode: post.competencyCode, eligibleCount: candidateMap.get(post.id)!.length }));
     return NextResponse.json({
-      data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length + protectedAssignments.length, totalPosts: posts.length, missing, searchNodes: optimization.visitedNodes, searchLimitReached: optimization.searchLimitReached },
+      data: { dutySheetId: sheet.id, assignedCount: assignmentsToSave.length + protectedAssignments.length, totalPosts: posts.length, missing, searchNodes: optimization.visitedNodes, searchLimitReached: optimization.searchLimitReached, optimizer: "min_cost_max_flow" },
       warning: missing.length ? "Certains postes n’ont pas pu être pourvus avec les agents présents et leurs compétences validées." : null
     });
   } catch (error) {

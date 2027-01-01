@@ -59,7 +59,12 @@ export async function GET(request: Request) {
     agentCount: agentsByGrade.get(row.grade!)?.size || 0,
     ...(row.mode==="count" ? { calculatedTarget: (row.targetCount||0)*(agentsByGrade.get(row.grade!)?.size || 0) } : {}),
   }));
-  return NextResponse.json({data,year,legacyObjectiveCount});
+  const assignmentsByFamily: Record<string,number> = {};
+  for (const row of assignmentRows) assignmentsByFamily[row.family] = (assignmentsByFamily[row.family] || 0) + 1;
+  return NextResponse.json({data,year,legacyObjectiveCount,capacityContext:{
+    presenceByGrade:Object.fromEntries(presenceCounts),assignmentsByFamily,
+    validatedPresences:presenceRows.length,
+  }});
 }
 
 export async function PUT(request: Request) {

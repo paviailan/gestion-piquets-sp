@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments } from "./assignment-history.ts";
+import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments, lastAssignedFamilies } from "./assignment-history.ts";
 
 test("la pénalité VSAV nuit augmente avec le nombre de VSAV nuit déjà effectués", () => {
   assert.equal(getNightVsavPenalty({ shift: "nuit", family: "VSAV", grade: "caporal", previousNightVsavCount: 0 }), 0);
@@ -48,4 +48,16 @@ test("le compteur historique additionne les VSAV de nuit sur toutes les période
     { shift: "jour" as const, family: "FPT" },
   ];
   assert.equal(countNightVsavAssignments(history), 2);
+});
+
+
+test("la dernière vacation correspond à la chronologie jour/nuit, même si les lignes sont importées hors ordre", () => {
+  const historical = [
+    {serviceDate:"2026-12-31",shift:"jour" as const,family:"FPT"},
+    {serviceDate:"2026-12-30",shift:"nuit" as const,family:"VSAV"},
+    {serviceDate:"2026-12-31",shift:"nuit" as const,family:"EPC"},
+  ];
+  assert.deepEqual([...lastAssignedFamilies(historical)],["EPC"]);
+  assert.deepEqual([...lastAssignedFamilies([...historical].reverse())],["EPC"]);
+  assert.equal(lastAssignedFamilies([]).size,0);
 });

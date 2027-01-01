@@ -11,7 +11,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "test": "node --experimental-strip-types --test src/lib/*.test.ts",
-    "test:demo-fixtures": "node scripts/check-demo-fixtures.mjs"
+    "test:demo-fixtures": "node scripts/check-demo-fixtures.mjs",
+    "simulate:year": "node --experimental-strip-types scripts/simulate-duty-year.mjs"
   },
   "dependencies": {
     "next": "^15.5.0",

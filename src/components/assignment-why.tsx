@@ -86,7 +86,8 @@ export default function AssignmentWhy({ id, explanation, manual, locked, agentId
               {e.nightVsavCount !== null && <li>Historique VSAV de nuit : {e.nightVsavCount} garde(s).</li>}
               {e.doubleVsav && <li className="font-semibold text-amber-800">Double VSAV sur 24 h : pénalité prise en compte.</li>}
             </ul>
-            {e.searchLimitReached && <p className="mt-2 rounded-md bg-amber-50 p-2 text-amber-900">Limite de recherche atteinte : meilleure répartition trouvée, sans garantie d’optimalité.</p>}
+            {e.searchLimitReached && <p className="mt-2 rounded-md bg-amber-50 p-2 text-amber-900">{e.optimizer==="min_cost_max_flow"?"Limite de calcul atteinte : couverture maximale garantie, optimisation des préférences non démontrée.":"Limite de recherche atteinte : meilleure répartition trouvée, sans garantie d’optimalité."}</p>}
+            {e.optimizer==="min_cost_max_flow"&&!e.searchLimitReached&&<p className="mt-2 text-xs font-semibold text-slate-600">Répartition globale optimale pour les postes générés, selon les critères du moteur à cette date.</p>}
             <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">Données de la génération du {new Intl.DateTimeFormat("fr-FR", {dateStyle:"short", timeStyle:"short", timeZone:"Europe/Paris"}).format(new Date(e.generatedAt))}, avant cette garde. Jour et nuit cumulés, toutes fonctions confondues.</p>
           </>}
       </div>

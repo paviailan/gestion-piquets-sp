@@ -42,3 +42,19 @@ export type HistoricalAssignmentFamily = {
 export function countNightVsavAssignments(history: HistoricalAssignmentFamily[]): number {
   return history.filter((row) => row.shift === "nuit" && row.family === "VSAV").length;
 }
+
+export type DatedAssignment = HistoricalAssignmentFamily & {serviceDate:string};
+
+/** Last actual service, not last row inserted in the database. A night shift
+ * occurs after the day of the same date even when the latter was created late. */
+export function lastAssignedFamilies(history: DatedAssignment[]): Set<string> {
+  let latest = "";
+  const result = new Set<string>();
+  for (const row of history) {
+    const key = row.serviceDate + (row.shift==="nuit"?"T1":"T0");
+    if (key < latest) continue;
+    if (key > latest) {latest=key;result.clear();}
+    result.add(row.family);
+  }
+  return result;
+}

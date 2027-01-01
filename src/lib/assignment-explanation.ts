@@ -33,6 +33,7 @@ export type AssignmentExplanation = {
   nightVsavCount: number | null;
   doubleVsav: boolean;
   searchLimitReached: boolean;
+  optimizer?: "min_cost_max_flow";
 };
 
 type Input = {
@@ -49,6 +50,7 @@ type Input = {
   selectedAgentIds: Set<string>;
   priorityByAgent: Map<string, number>;
   searchLimitReached: boolean;
+  optimizer?: "min_cost_max_flow";
 };
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -87,5 +89,6 @@ export function createAssignmentExplanation(input: Input): AssignmentExplanation
     nightVsavCount: input.shift === "nuit" && family === "VSAV" ? candidate.nightVsavCount : null,
     doubleVsav: candidate.sameDayVsavPenalty > 0,
     searchLimitReached: input.searchLimitReached,
+    ...(input.optimizer ? {optimizer:input.optimizer} : {}),
   };
 }
