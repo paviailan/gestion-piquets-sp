@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/statistiques-exports
+      - demo/mode-test
   pull_request:
     branches:
       - main
@@ -26,6 +27,12 @@ jobs:
         run: npm install
       - name: Tester le moteur d’affectation
         run: npm test
+      - name: Simuler une année complète (objectifs équilibrés et ambitieux)
+        run: |
+          npm run simulate:year -- --year=2027 --scenario=balanced --verify
+          npm run simulate:year -- --year=2027 --scenario=ambitious --verify
+      - name: Vérifier la cohérence des fichiers de démonstration
+        run: npm run test:demo-fixtures
       - name: Vérifier TypeScript
         run: npx tsc --noEmit
       - name: Vérifier ESLint

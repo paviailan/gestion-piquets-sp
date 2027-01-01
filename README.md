@@ -41,9 +41,26 @@ Application web de préparation, génération, correction et suivi des feuilles 
 
 ## Moteur de génération
 
-Le moteur utilise une recherche déterministe par retour arrière (backtracking), avec un plafond de 50 000 nœuds explorés. Il cherche d'abord à remplir le plus de postes possible, puis à réduire le coût associé à la rotation, à l'équité historique, aux objectifs annuels et aux préférences jour/nuit.
+Les objectifs individuels et l'historique définissent un coût fixe par couple agent/poste. Le moteur utilise un flot de coût minimal avec chemins augmentants sur un graphe biparti. Les priorités sont lexicographiques : maximum de postes pourvus, minimum de doubles VSAV sur 24 h, meilleur rattrapage des objectifs individuels, puis coût historique (rotation, rôle, nuit). La qualification, la présence, le grade de chef et l'unicité d'un agent restent des contraintes absolues.
 
-Cette recherche est bornée : elle ne garantit pas de trouver l'optimum mathématique global dans tous les cas. Les postes impossibles à pourvoir restent vacants et sont signalés ; aucune compétence n'est inventée.
+Lorsque la recherche de coût arrive simplement au terme de ses chemins augmentants, elle a trouvé le coût optimal **pour les postes de cette feuille et selon les critères définis**. Elle ne prétend pas optimiser toutes les gardes futures. Les priorités individuelles sont comparées au millionième de point afin de stabiliser les égalités numériques. Le plafond de 50 000 inspections de sommets limite la recherche de coût ; si ce plafond est atteint, des augmentations non pondérées assurent encore le nombre maximal de postes admissibles et le logiciel signale que le coût optimal n'a pas été démontré. Les anciennes cibles agrégées par grade, qui ont un coût dynamique, utilisent toujours l'ancien solveur de compatibilité et ne sont pas utilisées par la génération actuelle.
+
+Les postes impossibles à pourvoir restent vacants et sont signalés ; aucune compétence n'est inventée. Les explications enregistrent le solveur utilisé et les données de génération.
+
+### Simulation annuelle hors base
+
+`npm run simulate:year -- --year=2027 --scenario=balanced` simule une année complète. Le scénario `ambitious` fixe à 70 % les cibles VSAV des caporaux et caporaux-chefs. La simulation utilise 54 agents fictifs, trois équipes, présences jour/nuit, qualifications distinctes, objectifs et historique progressif. Elle ne lit ni ne modifie la base de données. Le rapport compare également la rotation, les écarts aux objectifs et les doubles VSAV. Voir [le bilan de simulation](docs/optimizer-benchmark.md).
+
+## Environnement de démonstration
+
+Une branche dédiée `demo/mode-test` prépare un environnement avec 30 agents fictifs, des compétences individuelles variées et des objectifs annuels de démonstration.
+
+- Guide : [docs/demo-mode.md](docs/demo-mode.md)
+- Jeu de données : [scripts/seed-demo.sql](scripts/seed-demo.sql)
+- Contrôle après initialisation : [scripts/verify-demo.sql](scripts/verify-demo.sql)
+- CSV de présents : [scripts/demo-presences.csv](scripts/demo-presences.csv)
+
+L'environnement de test utilise le même projet et la même base Neon que la production, mais dans un schéma PostgreSQL `demo` isolé, avec un rôle dédié `piquets_demo_app` et un `search_path` limité à `demo`. Le guide [docs/demo-mode.md](docs/demo-mode.md) détaille la création du rôle et du schéma via [scripts/setup-demo-isolation.sql](scripts/setup-demo-isolation.sql), la configuration Vercel Preview et les migrations. Le seed et la vérification refusent de s'exécuter hors de ce rôle et de ce schéma ; l'application bloque aussi une URL de base incompatible avec le mode démo. Ne jamais utiliser le rôle propriétaire Neon pour Preview ni exécuter le seed en production.
 
 ## Configuration locale
 
@@ -86,6 +103,7 @@ GitHub Actions exécute ces quatre contrôles sur la branche de développement e
 
 - L'import opérationnel actuellement disponible est le CSV. L'import direct XLSX et PDF reste à développer.
 - L'export des statistiques est un CSV compatible tableur ; ce n'est pas encore un fichier XLSX natif.
+- Les cibles en pourcentage dépassant 100 % par grade et les écarts de capacité historique sont signalés (sans modifier les cibles).
 - Les opérations de sauvegarde sur Neon HTTP utilisent certains mécanismes de restauration compensatoire. Ce n'est pas équivalent à une transaction atomique multi-requêtes.
 - Les évolutions de la branche de développement ne sont pas automatiquement considérées comme déployées en production.
 - Ne jamais publier les secrets, les identifiants de connexion ou les données personnelles des agents dans GitHub.

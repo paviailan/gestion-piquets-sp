@@ -31,16 +31,22 @@ export async function GET(request: Request) {
   const legacyObjectiveCount = allRows.length-rows.length;
   const start = String(year) + "-01-01";
   const end = String(year) + "-12-31";
-  const presenceRows = await db.select({grade:agents.grade})
+  const roster = await db.select({agentId: agents.id, grade: agents.grade}).from(agents).where(eq(agents.active,true));
+  const presenceRows = await db.select({agentId:agents.id,grade:agents.grade})
     .from(dutySheetAgents).innerJoin(agents,eq(agents.id,dutySheetAgents.agentId))
     .innerJoin(dutySheets,eq(dutySheets.id,dutySheetAgents.dutySheetId))
     .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end),eq(dutySheets.status,"validated")));
-  const assignmentRows = await db.select({
-    grade:agents.grade,family:assignments.family
+  const assignmentRows = await db.selectDistinct({
+    agentId:agents.id,dutySheetId:assignments.dutySheetId,grade:agents.grade,family:assignments.family
   }).from(assignments).innerJoin(agents,eq(agents.id,assignments.agentId))
     .innerJoin(dutySheets,eq(dutySheets.id,assignments.dutySheetId))
     .where(and(gte(dutySheets.serviceDate,start),lte(dutySheets.serviceDate,end),eq(dutySheets.status,"validated")));
   const { presenceCounts, assignmentCounts } = aggregateAnnualObjectiveCounts(presenceRows, assignmentRows);
+  const agentsByGrade = new Map<string, Set<string>>();
+  for (const agent of [...roster, ...presenceRows, ...assignmentRows]) {
+    if (!agentsByGrade.has(agent.grade)) agentsByGrade.set(agent.grade, new Set());
+    agentsByGrade.get(agent.grade)!.add(agent.agentId);
+  }
   const data = rows.filter(row => row.grade && row.family).map(row => ({
     ...row,
     ...calculateAnnualObjectiveMetrics({
@@ -50,8 +56,15 @@ export async function GET(request: Request) {
       targetCount: row.targetCount,
       targetPercent: row.targetPercent,
     }, presenceCounts, assignmentCounts),
+    agentCount: agentsByGrade.get(row.grade!)?.size || 0,
+    ...(row.mode==="count" ? { calculatedTarget: (row.targetCount||0)*(agentsByGrade.get(row.grade!)?.size || 0) } : {}),
   }));
-  return NextResponse.json({data,year,legacyObjectiveCount});
+  const assignmentsByFamily: Record<string,number> = {};
+  for (const row of assignmentRows) assignmentsByFamily[row.family] = (assignmentsByFamily[row.family] || 0) + 1;
+  return NextResponse.json({data,year,legacyObjectiveCount,capacityContext:{
+    presenceByGrade:Object.fromEntries(presenceCounts),assignmentsByFamily,
+    validatedPresences:presenceRows.length,
+  }});
 }
 
 export async function PUT(request: Request) {

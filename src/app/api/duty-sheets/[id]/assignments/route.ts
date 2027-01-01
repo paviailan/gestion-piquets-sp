@@ -36,7 +36,7 @@ export async function PATCH(request: Request, context: Context) {
     return NextResponse.json({ error: "Cette affectation est verrouillée. Déverrouillez-la avant de changer l’agent." }, { status: 409 });
   }
 
-  const updates: { agentId?: string; manual?: boolean; locked?: boolean } = {};
+  const updates: { agentId?: string; manual?: boolean; locked?: boolean; generationExplanation?: null } = {};
   if (parsed.data.agentId && parsed.data.agentId !== current.agentId) {
     const [agent] = await db.select({ id: agents.id, grade: agents.grade, active: agents.active })
       .from(agents).where(eq(agents.id, parsed.data.agentId)).limit(1);
@@ -61,6 +61,7 @@ export async function PATCH(request: Request, context: Context) {
     if (duplicate) return NextResponse.json({ error: "Cet agent est déjà affecté à un autre poste de cette garde." }, { status: 409 });
     updates.agentId = agent.id;
     updates.manual = true;
+    updates.generationExplanation = null;
   }
   if (parsed.data.locked !== undefined) updates.locked = parsed.data.locked;
 
@@ -89,6 +90,7 @@ export async function PATCH(request: Request, context: Context) {
           agentId: current.agentId,
           manual: current.manual,
           locked: current.locked,
+          generationExplanation: current.generationExplanation,
         }).where(eq(assignments.id, current.id));
       } catch (rollbackError) {
         console.error("Assignment audit failed and rollback also failed:", rollbackError);

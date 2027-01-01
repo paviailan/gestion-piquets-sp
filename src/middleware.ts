@@ -9,7 +9,7 @@ export function middleware(request: NextRequest) {
   }
 
   const signInUrl = new URL("/sign-in", request.url);
-  signInUrl.searchParams.set("callbackURL", request.nextUrl.pathname);
+  signInUrl.searchParams.set("callbackURL", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(signInUrl);
 }
 
