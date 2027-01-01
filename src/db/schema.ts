@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { AssignmentExplanation } from "../lib/assignment-explanation";
 import { pgTable, uuid, varchar, text, boolean, timestamp, integer, date, pgEnum, uniqueIndex, index, jsonb } from "drizzle-orm/pg-core";
 
 export const gradeEnum = pgEnum("grade", ["sapeur", "caporal", "caporal_chef", "sergent", "sergent_chef", "adjudant", "adjudant_chef", "lieutenant", "capitaine", "commandant", "autre"]);
@@ -63,6 +64,7 @@ export const assignments = pgTable("assignments", {
   competencyCode: varchar("competency_code", { length: 60 }).notNull(),
   locked: boolean("locked").notNull().default(false),
   manual: boolean("manual").notNull().default(false),
+  generationExplanation: jsonb("generation_explanation").$type<AssignmentExplanation>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 }, table => [index("assignments_agent_idx").on(table.agentId), index("assignments_family_idx").on(table.family)]);
 

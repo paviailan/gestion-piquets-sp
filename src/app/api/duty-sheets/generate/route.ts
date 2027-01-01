@@ -9,6 +9,7 @@ import { isEligibleForPost } from "@/lib/assignment-eligibility";
 import { getNightVsavPenalty, getSameDateVsavPenalty, hasSameDateOtherShiftVsav, countNightVsavAssignments } from "@/lib/assignment-history";
 import { annualObjectiveKey, individualObjectivePriority } from "@/lib/annual-objectives";
 import { createRegenerationPlan } from "@/lib/assignment-regeneration";
+import { createAssignmentExplanation } from "@/lib/assignment-explanation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -206,13 +207,29 @@ export async function POST(request: Request) {
     });
     const best = optimization.assignments;
 
+    const selectedAgentIds = new Set([...best.values()].map(candidate => candidate.id));
+    const generatedAt = new Date().toISOString();
     const assignmentsToSave = postsToGenerate.flatMap(post => {
-      const candidate = best.get(post.id);
-      return candidate ? [{
+      // The optimizer returns the common candidate type. Get the exact original
+      // candidate from the per-post map, including the recorded historical inputs.
+      const selected = best.get(post.id);
+      const candidate = candidateMap.get(post.id)?.find(c => c.id === selected?.id);
+      if (!candidate) return [];
+      const objective = objectiveRows.find(o => o.grade === candidate.grade && o.family === post.family);
+      const explanation = createAssignmentExplanation({
+        generatedAt, year, candidate, family: post.family, competencyCode: post.competencyCode, shift: sheet.shift,
+        presences: presenceCounts.get(candidate.id) || 0,
+        familyAssignments: individualObjectiveProgress.get(annualObjectiveKey(candidate.id, post.family)) || 0,
+        objective: objective ? { ...objective, grade: candidate.grade, family: post.family } : undefined,
+        candidates: candidateMap.get(post.id) || [], selectedAgentIds,
+        priorityByAgent: new Map((candidateMap.get(post.id) || []).map(c => [c.id, individualObjectivePriorities.get(annualObjectiveKey(c.id, post.family)) || 0])),
+        searchLimitReached: optimization.searchLimitReached,
+      });
+      return [{
         agentId: candidate.id, family: post.family, vehicle: post.vehicle,
         functionName: post.functionName, competencyCode: post.competencyCode,
-        locked: false, manual: false, dutySheetId: sheet.id
-      }] : [];
+        locked: false, manual: false, dutySheetId: sheet.id, generationExplanation: explanation
+      }];
     });
     const previousGenerated = plan.generatedAssignments.length
       ? existing.filter(item => plan.generatedAssignments.some(previous => previous.id === item.id))

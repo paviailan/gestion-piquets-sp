@@ -30,7 +30,7 @@ export async function GET(_request: Request, context: Context) {
     id: assignments.id, agentId: assignments.agentId, family: assignments.family,
     vehicle: assignments.vehicle, functionName: assignments.functionName,
     competencyCode: assignments.competencyCode, locked: assignments.locked,
-    manual: assignments.manual, firstName: agents.firstName, lastName: agents.lastName,
+    manual: assignments.manual, generationExplanation: assignments.generationExplanation, firstName: agents.firstName, lastName: agents.lastName,
     grade: agents.grade
   }).from(assignments).innerJoin(agents, eq(agents.id, assignments.agentId))
     .where(eq(assignments.dutySheetId, id));
