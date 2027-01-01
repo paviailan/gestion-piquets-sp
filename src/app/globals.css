@@ -16,7 +16,7 @@
 :root { --ink:#20252e; --muted:#586373; --line:#dce1e8; --paper:#f4f6f8; --brand:#ac2434; --brand-dark:#771b27; --white:#fff }
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;font-size:15px;line-height:1.55}
-button{font:inherit;cursor:pointer}
+button{font-family:inherit;cursor:pointer}
 button:disabled{cursor:not-allowed}
 button:not(:disabled),a,input,select{transition:background-color .15s,border-color .15s,box-shadow .15s}
 :where(button,a,input,select,summary):focus-visible{outline:3px solid #c34650;outline-offset:3px}
