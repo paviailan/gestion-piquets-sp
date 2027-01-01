@@ -61,8 +61,22 @@ export async function PUT(request: Request) {
     })) {
       return NextResponse.json({ error: "La compétence requise doit correspondre à la famille et à la fonction du poste." }, { status: 400 });
     }
+    const previousTemplates = await db.select().from(postTemplates);
     await db.delete(postTemplates);
-    await db.insert(postTemplates).values(templates.map(item => ({ ...item, active: true })));
+    try {
+      await db.insert(postTemplates).values(templates.map(item => ({ ...item, active: true })));
+    } catch (saveError) {
+      // Neon HTTP operations are separate requests: restore the previous
+      // configuration if the replacement insert fails after the delete.
+      try {
+        await db.delete(postTemplates);
+        if (previousTemplates.length) await db.insert(postTemplates).values(previousTemplates);
+      } catch (restoreError) {
+        console.error("Post template save and rollback both failed:", restoreError);
+        throw new Error("Le nouveau paramétrage a échoué et l’ancien paramétrage n’a pas pu être restauré.");
+      }
+      throw saveError;
+    }
     return NextResponse.json({ success: true, count: templates.length });
   } catch (error) {
     console.error("Post templates PUT:", error);

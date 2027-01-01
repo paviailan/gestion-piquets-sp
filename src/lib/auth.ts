@@ -15,6 +15,8 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   emailAndPassword: {
     enabled: true,
+    // Accounts are provisioned by the administrator, never by public visitors.
+    disableSignUp: true,
     minPasswordLength: 12,
     maxPasswordLength: 128
   },

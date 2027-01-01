@@ -156,10 +156,10 @@ export default function PersonnelPage() {
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div><Link href="/" className="text-sm font-semibold text-orange-700">← Tableau de bord</Link><h1 className="mt-3 text-3xl font-black">Gestion du personnel</h1><p className="mt-1 text-slate-500">Référentiel des agents, grades et régimes de garde.</p></div>
+          <div><Link href="/" className="text-sm font-semibold text-brand-700">← Tableau de bord</Link><h1 className="mt-3 text-3xl font-black">Gestion du personnel</h1><p className="mt-1 text-slate-500">Référentiel des agents, grades et régimes de garde.</p></div>
           <button onClick={() => authClient.signOut().then(() => location.assign("/sign-in"))} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">Déconnexion</button>
         </div>
-        {message && <p role="status" className="mb-5 rounded-xl bg-orange-50 p-3 text-sm text-orange-900">{message}</p>}
+        {message && <p role="status" className="mb-5 rounded-xl bg-brand-50 p-3 text-sm text-brand-900">{message}</p>}
         {isAdmin && <form onSubmit={addAgent} className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="mb-4 text-lg font-bold">Ajouter un agent</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -169,10 +169,10 @@ export default function PersonnelPage() {
             <label className="text-sm font-semibold">Grade<select value={grade} onChange={e => setGrade(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal">{grades.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="text-sm font-semibold">Régime<select value={regime} onChange={e => setRegime(e.target.value as "12h" | "24h")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"><option value="12h">12 heures</option><option value="24h">24 heures</option></select></label>
           </div>
-          <button disabled={saving} className="mt-4 rounded-xl bg-orange-600 px-5 py-2.5 font-bold text-white disabled:opacity-60">{saving ? "Enregistrement…" : "Ajouter l’agent"}</button>
+          <button disabled={saving} className="mt-4 rounded-xl bg-brand-700 px-5 py-2.5 font-bold text-white disabled:opacity-60">{saving ? "Enregistrement…" : "Ajouter l’agent"}</button>
         </form>}
         {!isAdmin && <p className="mb-5 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">Compte en lecture seule. Seul un administrateur peut modifier le personnel.</p>}
-        {editingAgent && <form onSubmit={saveEdit} className="mb-8 rounded-2xl border border-orange-200 bg-white p-5 shadow-sm">
+        {editingAgent && <form onSubmit={saveEdit} className="mb-8 rounded-2xl border border-brand-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Modifier {editingAgent.firstName} {editingAgent.lastName}</h2><button type="button" onClick={() => setEditingAgent(null)} className="text-sm font-semibold text-slate-500">Fermer</button></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <label className="text-sm font-semibold">Prénom<input required value={editFirstName} onChange={e => setEditFirstName(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"/></label>
@@ -181,14 +181,14 @@ export default function PersonnelPage() {
             <label className="text-sm font-semibold">Grade<select value={editGrade} onChange={e => setEditGrade(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal">{grades.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="text-sm font-semibold">Régime<select value={editRegime} onChange={e => setEditRegime(e.target.value as "12h" | "24h")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"><option value="12h">12 heures</option><option value="24h">24 heures</option></select></label>
           </div>
-          <div className="mt-5"><h3 className="mb-2 text-sm font-bold">Compétences de l'agent</h3>
+          <div className="mt-5"><h3 className="mb-2 text-sm font-bold">Compétences de l’agent</h3>
             {competencies.length === 0 ? <p className="text-sm text-slate-500">Aucune compétence disponible dans le référentiel.</p> : <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{competencies.map(item => <label key={item.code} className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input type="checkbox" checked={selectedCompetencies.includes(item.code)} onChange={e => setSelectedCompetencies(current => e.target.checked ? [...current, item.code] : current.filter(code => code !== item.code))} className="mt-0.5"/><span><span className="block font-semibold">{item.label}</span><span className="text-xs text-slate-500">{item.family || "Général"} · {item.functionName}</span></span></label>)}</div>}
           </div>
-          <button disabled={savingEdit} className="mt-5 rounded-xl bg-orange-600 px-5 py-2.5 font-bold text-white disabled:opacity-60">{savingEdit ? "Enregistrement…" : "Enregistrer les modifications"}</button>
+          <button disabled={savingEdit} className="mt-5 rounded-xl bg-brand-700 px-5 py-2.5 font-bold text-white disabled:opacity-60">{savingEdit ? "Enregistrement…" : "Enregistrer les modifications"}</button>
         </form>}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><h2 className="font-bold">Agents actifs</h2><span className="text-sm text-slate-500">{agents.length} agent(s)</span></div>
-          {agents.length === 0 ? <p className="p-8 text-center text-slate-500">{loading ? "Chargement…" : "Aucun agent enregistré pour le moment."}</p> : <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Agent</th><th className="px-5 py-3">Matricule</th><th className="px-5 py-3">Grade</th><th className="px-5 py-3">Régime</th>{isAdmin && <th className="px-5 py-3">Actions</th>}</tr></thead><tbody>{agents.map(agent => <tr key={agent.id} className="border-t border-slate-100"><td className="px-5 py-3 font-semibold">{agent.firstName} {agent.lastName}</td><td className="px-5 py-3 text-slate-500">{agent.matricule || "—"}</td><td className="px-5 py-3">{grades.find(([value]) => value === agent.grade)?.[1] || agent.grade}</td><td className="px-5 py-3">{agent.regime}</td>{isAdmin && <td className="px-5 py-3"><div className="flex gap-3"><button onClick={() => void openEdit(agent)} className="font-semibold text-orange-700 hover:underline">Modifier</button><button onClick={() => void archiveAgent(agent)} className="font-semibold text-red-700 hover:underline">Archiver</button></div></td>}</tr>)}</tbody></table></div>}
+          {agents.length === 0 ? <p className="p-8 text-center text-slate-500">{loading ? "Chargement…" : "Aucun agent enregistré pour le moment."}</p> : <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Agent</th><th className="px-5 py-3">Matricule</th><th className="px-5 py-3">Grade</th><th className="px-5 py-3">Régime</th>{isAdmin && <th className="px-5 py-3">Actions</th>}</tr></thead><tbody>{agents.map(agent => <tr key={agent.id} className="border-t border-slate-100"><td className="px-5 py-3 font-semibold">{agent.firstName} {agent.lastName}</td><td className="px-5 py-3 text-slate-500">{agent.matricule || "—"}</td><td className="px-5 py-3">{grades.find(([value]) => value === agent.grade)?.[1] || agent.grade}</td><td className="px-5 py-3">{agent.regime}</td>{isAdmin && <td className="px-5 py-3"><div className="flex gap-3"><button onClick={() => void openEdit(agent)} className="font-semibold text-brand-700 hover:underline">Modifier</button><button onClick={() => void archiveAgent(agent)} className="font-semibold text-red-700 hover:underline">Archiver</button></div></td>}</tr>)}</tbody></table></div>}
         </section>
       </div>
     </main>

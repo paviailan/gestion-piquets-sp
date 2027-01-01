@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+import type { AssignmentExplanation } from "../lib/assignment-explanation";
 import { pgTable, uuid, varchar, text, boolean, timestamp, integer, date, pgEnum, uniqueIndex, index, jsonb } from "drizzle-orm/pg-core";
 
 export const gradeEnum = pgEnum("grade", ["sapeur", "caporal", "caporal_chef", "sergent", "sergent_chef", "adjudant", "adjudant_chef", "lieutenant", "capitaine", "commandant", "autre"]);
@@ -62,6 +64,7 @@ export const assignments = pgTable("assignments", {
   competencyCode: varchar("competency_code", { length: 60 }).notNull(),
   locked: boolean("locked").notNull().default(false),
   manual: boolean("manual").notNull().default(false),
+  generationExplanation: jsonb("generation_explanation").$type<AssignmentExplanation>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 }, table => [index("assignments_agent_idx").on(table.agentId), index("assignments_family_idx").on(table.family)]);
 
@@ -76,7 +79,7 @@ export const annualTargets = pgTable("annual_targets", {
   targetCount: integer("target_count"),
   mode: varchar("mode", { length: 20 }).notNull().default("percentage"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
-});
+}, table => [uniqueIndex("annual_targets_family_unique").on(table.year, table.grade, table.family).where(sql`${table.functionName} IS NULL AND ${table.shift} IS NULL`)]);
 
 export const targetAudit = pgTable("target_audit", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -100,3 +103,18 @@ export const postTemplates = pgTable("post_templates", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 }, table => [uniqueIndex("post_template_unique").on(table.shift, table.vehicle, table.functionName)]);
+
+
+export const assignmentAudits = pgTable("assignment_audits", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  dutySheetId: uuid("duty_sheet_id").notNull().references(() => dutySheets.id, { onDelete: "cascade" }),
+  assignmentId: uuid("assignment_id").references(() => assignments.id, { onDelete: "set null" }),
+  actorUserId: text("actor_user_id"),
+  actorEmail: varchar("actor_email", { length: 255 }).notNull(),
+  action: varchar("action", { length: 30 }).notNull(),
+  previousAgentId: uuid("previous_agent_id").references(() => agents.id, { onDelete: "set null" }),
+  newAgentId: uuid("new_agent_id").references(() => agents.id, { onDelete: "set null" }),
+  previousLocked: boolean("previous_locked"),
+  newLocked: boolean("new_locked"),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow()
+}, table => [index("assignment_audits_sheet_idx").on(table.dutySheetId, table.changedAt)]);

@@ -2,7 +2,9 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 
 export async function getCurrentSession() {
-  return auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers: await headers() });
+  // Until an explicit authorised staff directory exists, only administrator accounts may read or change operational data.
+  return session && (session.user as { role?: string }).role === "admin" ? session : null;
 }
 
 export async function isAdministrator() {
